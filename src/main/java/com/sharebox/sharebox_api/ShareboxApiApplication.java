@@ -8,6 +8,7 @@ public class ShareboxApiApplication {
 
 	public static void main(String[] args) {
 		SpringApplication.run(ShareboxApiApplication.class, args);
+		
 	}
 
 }
