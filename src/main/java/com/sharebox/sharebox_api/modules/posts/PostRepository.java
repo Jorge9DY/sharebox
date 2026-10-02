@@ -1,0 +1,33 @@
+package com.sharebox.sharebox_api.modules.posts;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.Optional;
+
+public interface PostRepository extends JpaRepository<Post, Long> {
+
+    boolean existsByGroupIdAndAuthorIdAndMovieId(Long groupId, Long authorId, Long movieId);
+
+    @Query("""
+            SELECT new com.sharebox.sharebox_api.modules.posts.PostRow(
+                p.id, p.movie.id, p.movie.tmdbId, p.movie.title, p.movie.posterUrl, p.movie.year,
+                p.author.id, p.author.username, p.description, p.avgRating, p.ratingCount, p.createdAt)
+            FROM Post p
+            WHERE p.group.id = :groupId
+            ORDER BY p.createdAt DESC
+            """)
+    Page<PostRow> findPostRowsForGroup(@Param("groupId") Long groupId, Pageable pageable);
+
+    @Query("""
+            SELECT new com.sharebox.sharebox_api.modules.posts.PostRow(
+                p.id, p.movie.id, p.movie.tmdbId, p.movie.title, p.movie.posterUrl, p.movie.year,
+                p.author.id, p.author.username, p.description, p.avgRating, p.ratingCount, p.createdAt)
+            FROM Post p
+            WHERE p.id = :postId AND p.group.id = :groupId
+            """)
+    Optional<PostRow> findPostRow(@Param("postId") Long postId, @Param("groupId") Long groupId);
+}

@@ -1,0 +1,90 @@
+package com.sharebox.sharebox_api.modules.posts;
+
+import com.sharebox.sharebox_api.modules.groups.Group;
+import com.sharebox.sharebox_api.modules.groups.GroupRepository;
+import com.sharebox.sharebox_api.modules.movies.Movie;
+import com.sharebox.sharebox_api.modules.movies.MovieDto;
+import com.sharebox.sharebox_api.modules.movies.MovieService;
+import com.sharebox.sharebox_api.modules.users.User;
+import com.sharebox.sharebox_api.modules.users.UserSummaryDto;
+import com.sharebox.sharebox_api.shared.security.GroupAuthorizationService;
+import com.sharebox.sharebox_api.shared.web.PageResponse;
+import com.sharebox.sharebox_api.shared.web.ResourceNotFoundException;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class PostService {
+
+    private final PostRepository postRepository;
+    private final GroupRepository groupRepository;
+    private final MovieService movieService;
+    private final GroupAuthorizationService groupAuthorizationService;
+
+    public PostService(PostRepository postRepository, GroupRepository groupRepository,
+                        MovieService movieService, GroupAuthorizationService groupAuthorizationService) {
+        this.postRepository = postRepository;
+        this.groupRepository = groupRepository;
+        this.movieService = movieService;
+        this.groupAuthorizationService = groupAuthorizationService;
+    }
+
+    @Transactional
+    public PostDto create(Long groupId, CreatePostRequest request, User author) {
+        groupAuthorizationService.requireActiveMember(groupId, author.getId());
+
+        Group group = groupRepository.findById(groupId)
+                .orElseThrow(() -> new ResourceNotFoundException("No existe ningún grupo con id " + groupId));
+
+        Movie movie = movieService.findOrCreateByTmdbId(request.tmdbId());
+
+        if (postRepository.existsByGroupIdAndAuthorIdAndMovieId(groupId, author.getId(), movie.getId())) {
+            throw new DuplicatePostException("Ya se publicó esta película en este grupo.");
+        }
+
+        Post post = postRepository.save(new Post(group, author, movie, request.description()));
+        return toDto(post);
+    }
+
+    public PageResponse<PostDto> listForGroup(Long groupId, Long currentUserId, Pageable pageable) {
+        groupAuthorizationService.requireActiveMember(groupId, currentUserId);
+        return PageResponse.from(postRepository.findPostRowsForGroup(groupId, pageable).map(this::toDto));
+    }
+
+    public PostDto getById(Long groupId, Long postId, Long currentUserId) {
+        groupAuthorizationService.requireActiveMember(groupId, currentUserId);
+        PostRow row = postRepository.findPostRow(postId, groupId)
+                .orElseThrow(() -> new ResourceNotFoundException("No existe ningún post con id " + postId + " en el grupo " + groupId));
+        return toDto(row);
+    }
+
+    @Transactional
+    public void delete(Long groupId, Long postId, Long currentUserId) {
+        groupAuthorizationService.requireActiveMember(groupId, currentUserId);
+
+        Post post = postRepository.findById(postId)
+                .filter(p -> p.getGroup().getId().equals(groupId))
+                .orElseThrow(() -> new ResourceNotFoundException("No existe ningún post con id " + postId + " en el grupo " + groupId));
+
+        if (!post.getAuthor().getId().equals(currentUserId)) {
+            groupAuthorizationService.requireAdmin(groupId, currentUserId);
+        }
+
+        postRepository.delete(post);
+    }
+
+    private PostDto toDto(Post post) {
+        MovieDto movie = new MovieDto(post.getMovie().getId(), post.getMovie().getTmdbId(),
+                post.getMovie().getTitle(), post.getMovie().getPosterUrl(), post.getMovie().getYear());
+        UserSummaryDto author = new UserSummaryDto(post.getAuthor().getId(), post.getAuthor().getUsername());
+        return new PostDto(post.getId(), movie, author, post.getDescription(), post.getAvgRating(),
+                post.getRatingCount(), null, post.getCreatedAt());
+    }
+
+    private PostDto toDto(PostRow row) {
+        MovieDto movie = new MovieDto(row.movieId(), row.movieTmdbId(), row.movieTitle(), row.moviePosterUrl(), row.movieYear());
+        UserSummaryDto author = new UserSummaryDto(row.authorId(), row.authorUsername());
+        return new PostDto(row.postId(), movie, author, row.description(), row.avgRating(), row.ratingCount(), null, row.createdAt());
+    }
+}
