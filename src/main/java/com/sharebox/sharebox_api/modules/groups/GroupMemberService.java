@@ -48,6 +48,16 @@ public class GroupMemberService {
         return PageResponse.from(groupMemberRepository.findMembers(groupId, pageable));
     }
 
+    /**
+     * Punto de acceso para otros módulos que necesiten la membresía completa de un usuario
+     * (p. ej. RatingService, para ajustar el total_score del autor de un post).
+     */
+    public GroupMember getActiveMembershipOrThrow(Long groupId, Long userId) {
+        return groupMemberRepository.findByGroupIdAndUserIdAndStatus(groupId, userId, MemberStatus.ACTIVE)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "El usuario " + userId + " no es miembro activo del grupo " + groupId));
+    }
+
     private GroupMemberDto toDto(GroupMember member) {
         return new GroupMemberDto(member.getUser().getId(), member.getUser().getUsername(), member.getRole(), member.getTotalScore());
     }

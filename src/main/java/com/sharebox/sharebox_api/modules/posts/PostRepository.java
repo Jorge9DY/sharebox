@@ -15,19 +15,21 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     @Query("""
             SELECT new com.sharebox.sharebox_api.modules.posts.PostRow(
                 p.id, p.movie.id, p.movie.tmdbId, p.movie.title, p.movie.posterUrl, p.movie.year,
-                p.author.id, p.author.username, p.description, p.avgRating, p.ratingCount, p.createdAt)
+                p.author.id, p.author.username, p.description, p.avgRating, p.ratingCount, r.stars, p.createdAt)
             FROM Post p
+            LEFT JOIN Rating r ON r.post = p AND r.raterUser.id = :currentUserId
             WHERE p.group.id = :groupId
             ORDER BY p.createdAt DESC
             """)
-    Page<PostRow> findPostRowsForGroup(@Param("groupId") Long groupId, Pageable pageable);
+    Page<PostRow> findPostRowsForGroup(@Param("groupId") Long groupId, @Param("currentUserId") Long currentUserId, Pageable pageable);
 
     @Query("""
             SELECT new com.sharebox.sharebox_api.modules.posts.PostRow(
                 p.id, p.movie.id, p.movie.tmdbId, p.movie.title, p.movie.posterUrl, p.movie.year,
-                p.author.id, p.author.username, p.description, p.avgRating, p.ratingCount, p.createdAt)
+                p.author.id, p.author.username, p.description, p.avgRating, p.ratingCount, r.stars, p.createdAt)
             FROM Post p
+            LEFT JOIN Rating r ON r.post = p AND r.raterUser.id = :currentUserId
             WHERE p.id = :postId AND p.group.id = :groupId
             """)
-    Optional<PostRow> findPostRow(@Param("postId") Long postId, @Param("groupId") Long groupId);
+    Optional<PostRow> findPostRow(@Param("postId") Long postId, @Param("groupId") Long groupId, @Param("currentUserId") Long currentUserId);
 }

@@ -1,7 +1,7 @@
 package com.sharebox.sharebox_api.modules.posts;
 
 import com.sharebox.sharebox_api.modules.groups.Group;
-import com.sharebox.sharebox_api.modules.groups.GroupRepository;
+import com.sharebox.sharebox_api.modules.groups.GroupService;
 import com.sharebox.sharebox_api.modules.movies.Movie;
 import com.sharebox.sharebox_api.modules.movies.MovieDto;
 import com.sharebox.sharebox_api.modules.movies.MovieService;
@@ -18,14 +18,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class PostService {
 
     private final PostRepository postRepository;
-    private final GroupRepository groupRepository;
+    private final GroupService groupService;
     private final MovieService movieService;
     private final GroupAuthorizationService groupAuthorizationService;
 
-    public PostService(PostRepository postRepository, GroupRepository groupRepository,
+    public PostService(PostRepository postRepository, GroupService groupService,
                         MovieService movieService, GroupAuthorizationService groupAuthorizationService) {
         this.postRepository = postRepository;
-        this.groupRepository = groupRepository;
+        this.groupService = groupService;
         this.movieService = movieService;
         this.groupAuthorizationService = groupAuthorizationService;
     }
@@ -34,8 +34,7 @@ public class PostService {
     public PostDto create(Long groupId, CreatePostRequest request, User author) {
         groupAuthorizationService.requireActiveMember(groupId, author.getId());
 
-        Group group = groupRepository.findById(groupId)
-                .orElseThrow(() -> new ResourceNotFoundException("No existe ningún grupo con id " + groupId));
+        Group group = groupService.getGroupOrThrow(groupId);
 
         Movie movie = movieService.findOrCreateByTmdbId(request.tmdbId());
 
@@ -49,14 +48,23 @@ public class PostService {
 
     public PageResponse<PostDto> listForGroup(Long groupId, Long currentUserId, Pageable pageable) {
         groupAuthorizationService.requireActiveMember(groupId, currentUserId);
-        return PageResponse.from(postRepository.findPostRowsForGroup(groupId, pageable).map(this::toDto));
+        return PageResponse.from(postRepository.findPostRowsForGroup(groupId, currentUserId, pageable).map(this::toDto));
     }
 
     public PostDto getById(Long groupId, Long postId, Long currentUserId) {
         groupAuthorizationService.requireActiveMember(groupId, currentUserId);
-        PostRow row = postRepository.findPostRow(postId, groupId)
+        PostRow row = postRepository.findPostRow(postId, groupId, currentUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("No existe ningún post con id " + postId + " en el grupo " + groupId));
         return toDto(row);
+    }
+
+    /**
+     * Punto de acceso para otros módulos que necesiten el Post completo para mutarlo
+     * (p. ej. RatingService, para actualizar avgRating/ratingCount dentro de su propia transacción).
+     */
+    public Post getPostEntityOrThrow(Long postId) {
+        return postRepository.findById(postId)
+                .orElseThrow(() -> new ResourceNotFoundException("No existe ningún post con id " + postId));
     }
 
     @Transactional
@@ -85,6 +93,7 @@ public class PostService {
     private PostDto toDto(PostRow row) {
         MovieDto movie = new MovieDto(row.movieId(), row.movieTmdbId(), row.movieTitle(), row.moviePosterUrl(), row.movieYear());
         UserSummaryDto author = new UserSummaryDto(row.authorId(), row.authorUsername());
-        return new PostDto(row.postId(), movie, author, row.description(), row.avgRating(), row.ratingCount(), null, row.createdAt());
+        Integer myRating = row.myRating() == null ? null : row.myRating().intValue();
+        return new PostDto(row.postId(), movie, author, row.description(), row.avgRating(), row.ratingCount(), myRating, row.createdAt());
     }
 }

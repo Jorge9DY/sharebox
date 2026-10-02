@@ -1,7 +1,7 @@
 package com.sharebox.sharebox_api.modules.posts;
 
 import com.sharebox.sharebox_api.modules.groups.Group;
-import com.sharebox.sharebox_api.modules.groups.GroupRepository;
+import com.sharebox.sharebox_api.modules.groups.GroupService;
 import com.sharebox.sharebox_api.modules.movies.Movie;
 import com.sharebox.sharebox_api.modules.movies.MovieService;
 import com.sharebox.sharebox_api.modules.users.User;
@@ -32,7 +32,7 @@ class PostServiceTest {
     private PostRepository postRepository;
 
     @Mock
-    private GroupRepository groupRepository;
+    private GroupService groupService;
 
     @Mock
     private MovieService movieService;
@@ -67,7 +67,7 @@ class PostServiceTest {
         Group group = groupWithId(10L);
         Movie movie = movieWithId(5L);
 
-        when(groupRepository.findById(10L)).thenReturn(Optional.of(group));
+        when(groupService.getGroupOrThrow(10L)).thenReturn(group);
         when(movieService.findOrCreateByTmdbId(603L)).thenReturn(movie);
         when(postRepository.existsByGroupIdAndAuthorIdAndMovieId(10L, 1L, 5L)).thenReturn(false);
         when(postRepository.save(any(Post.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -86,7 +86,7 @@ class PostServiceTest {
         Group group = groupWithId(10L);
         Movie movie = movieWithId(5L);
 
-        when(groupRepository.findById(10L)).thenReturn(Optional.of(group));
+        when(groupService.getGroupOrThrow(10L)).thenReturn(group);
         when(movieService.findOrCreateByTmdbId(603L)).thenReturn(movie);
         when(postRepository.existsByGroupIdAndAuthorIdAndMovieId(10L, 1L, 5L)).thenReturn(true);
 

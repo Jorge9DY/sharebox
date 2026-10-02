@@ -57,6 +57,10 @@ public class GroupMember {
         this.joinedAt = Instant.now();
     }
 
+    public void addToScore(int delta) {
+        this.totalScore += delta;
+    }
+
     public Long getId() {
         return id;
     }

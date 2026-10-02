@@ -35,13 +35,13 @@ public class GroupService {
 
     public GroupDto getById(Long groupId, Long currentUserId) {
         groupAuthorizationService.requireActiveMember(groupId, currentUserId);
-        return toDto(findGroupOrThrow(groupId));
+        return toDto(getGroupOrThrow(groupId));
     }
 
     @Transactional
     public GroupDto rename(Long groupId, UpdateGroupRequest request, Long currentUserId) {
         groupAuthorizationService.requireAdmin(groupId, currentUserId);
-        Group group = findGroupOrThrow(groupId);
+        Group group = getGroupOrThrow(groupId);
         group.rename(request.name());
         return toDto(group);
     }
@@ -49,10 +49,14 @@ public class GroupService {
     @Transactional
     public void delete(Long groupId, Long currentUserId) {
         groupAuthorizationService.requireAdmin(groupId, currentUserId);
-        groupRepository.delete(findGroupOrThrow(groupId));
+        groupRepository.delete(getGroupOrThrow(groupId));
     }
 
-    private Group findGroupOrThrow(Long groupId) {
+    /**
+     * Punto de acceso para otros módulos que necesiten el Group completo (p. ej. PostService al
+     * crear un post): evita que esos módulos consulten GroupRepository directamente.
+     */
+    public Group getGroupOrThrow(Long groupId) {
         return groupRepository.findById(groupId)
                 .orElseThrow(() -> new ResourceNotFoundException("No existe ningún grupo con id " + groupId));
     }

@@ -19,5 +19,6 @@ record PostRow(
         String description,
         Double avgRating,
         Integer ratingCount,
+        Short myRating,
         Instant createdAt) {
 }

@@ -60,6 +60,11 @@ public class Post {
         this.createdAt = Instant.now();
     }
 
+    public void applyAggregates(double avgRating, int ratingCount) {
+        this.avgRating = avgRating;
+        this.ratingCount = ratingCount;
+    }
+
     public Long getId() {
         return id;
     }
