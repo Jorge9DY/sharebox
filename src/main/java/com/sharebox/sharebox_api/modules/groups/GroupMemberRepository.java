@@ -21,4 +21,13 @@ public interface GroupMemberRepository extends JpaRepository<GroupMember, Long> 
             ORDER BY m.joinedAt ASC
             """)
     Page<GroupMemberDto> findMembers(@Param("groupId") Long groupId, Pageable pageable);
+
+    @Query("""
+            SELECT m FROM GroupMember m
+            JOIN FETCH m.user
+            WHERE m.group.id = :groupId AND m.status = :status
+            ORDER BY m.totalScore DESC, m.id ASC
+            """)
+    Page<GroupMember> findByGroupIdAndStatusOrderByTotalScoreDesc(
+            @Param("groupId") Long groupId, @Param("status") MemberStatus status, Pageable pageable);
 }
