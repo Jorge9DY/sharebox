@@ -4,6 +4,7 @@ import com.sharebox.sharebox_api.modules.groups.Group;
 import com.sharebox.sharebox_api.modules.groups.GroupMember;
 import com.sharebox.sharebox_api.modules.groups.GroupMemberService;
 import com.sharebox.sharebox_api.modules.groups.GroupRole;
+import com.sharebox.sharebox_api.modules.groups.MemberStatus;
 import com.sharebox.sharebox_api.modules.movies.Movie;
 import com.sharebox.sharebox_api.modules.posts.Post;
 import com.sharebox.sharebox_api.modules.posts.PostService;
@@ -82,7 +83,7 @@ class RatingServiceTest {
         GroupMember authorMembership = membershipWithScore(10);
 
         when(postService.getPostEntityOrThrow(50L)).thenReturn(post);
-        when(groupMemberService.getActiveMembershipOrThrow(10L, 1L)).thenReturn(authorMembership);
+        when(groupMemberService.getMembershipOrThrow(10L, 1L)).thenReturn(authorMembership);
         when(ratingRepository.findByPostIdAndRaterUserId(50L, 2L)).thenReturn(Optional.empty());
 
         Long groupId = ratingService.rate(50L, new RateRequest(5), rater);
@@ -95,6 +96,24 @@ class RatingServiceTest {
     }
 
     @Test
+    void rate_cuandoElAutorFueExpulsado_sigueActualizandoSuTotalScore() {
+        User author = userWithId(1L, "autor");
+        User rater = userWithId(2L, "votante");
+        Post post = postWithState(50L, author, 0.0, 0);
+        GroupMember authorMembership = membershipWithScore(10);
+        authorMembership.markRemoved(); // soft delete: la fila y su score se conservan
+
+        when(postService.getPostEntityOrThrow(50L)).thenReturn(post);
+        when(groupMemberService.getMembershipOrThrow(10L, 1L)).thenReturn(authorMembership);
+        when(ratingRepository.findByPostIdAndRaterUserId(50L, 2L)).thenReturn(Optional.empty());
+
+        ratingService.rate(50L, new RateRequest(4), rater);
+
+        assertThat(authorMembership.getTotalScore()).isEqualTo(14);
+        assertThat(authorMembership.getStatus()).isEqualTo(MemberStatus.REMOVED);
+    }
+
+    @Test
     void rate_editandoUnaPuntuacionYaDada_actualizaMediaSinCambiarRatingCount() {
         User author = userWithId(1L, "autor");
         User rater = userWithId(2L, "votante");
@@ -103,7 +122,7 @@ class RatingServiceTest {
         Rating existing = new Rating(post, rater, (short) 3); // el votante había puesto un 3
 
         when(postService.getPostEntityOrThrow(50L)).thenReturn(post);
-        when(groupMemberService.getActiveMembershipOrThrow(10L, 1L)).thenReturn(authorMembership);
+        when(groupMemberService.getMembershipOrThrow(10L, 1L)).thenReturn(authorMembership);
         when(ratingRepository.findByPostIdAndRaterUserId(50L, 2L)).thenReturn(Optional.of(existing));
 
         ratingService.rate(50L, new RateRequest(5), rater); // cambia su voto de 3 a 5
@@ -127,7 +146,7 @@ class RatingServiceTest {
 
         assertThat(post.getRatingCount()).isEqualTo(2);
         assertThat(post.getAvgRating()).isEqualTo(4.0);
-        verify(groupMemberService, never()).getActiveMembershipOrThrow(any(), any());
+        verify(groupMemberService, never()).getMembershipOrThrow(any(), any());
     }
 
     @Test
@@ -140,7 +159,7 @@ class RatingServiceTest {
 
         when(postService.getPostEntityOrThrow(50L)).thenReturn(post);
         when(ratingRepository.findByPostIdAndRaterUserId(50L, 2L)).thenReturn(Optional.of(rating));
-        when(groupMemberService.getActiveMembershipOrThrow(10L, 1L)).thenReturn(authorMembership);
+        when(groupMemberService.getMembershipOrThrow(10L, 1L)).thenReturn(authorMembership);
 
         ratingService.deleteRating(50L, rater);
 
@@ -160,7 +179,7 @@ class RatingServiceTest {
 
         when(postService.getPostEntityOrThrow(50L)).thenReturn(post);
         when(ratingRepository.findByPostIdAndRaterUserId(50L, 2L)).thenReturn(Optional.of(rating));
-        when(groupMemberService.getActiveMembershipOrThrow(10L, 1L)).thenReturn(authorMembership);
+        when(groupMemberService.getMembershipOrThrow(10L, 1L)).thenReturn(authorMembership);
 
         ratingService.deleteRating(50L, rater);
 

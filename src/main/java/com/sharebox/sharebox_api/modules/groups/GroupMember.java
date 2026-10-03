@@ -61,6 +61,20 @@ public class GroupMember {
         this.totalScore += delta;
     }
 
+    public void changeRole(GroupRole newRole) {
+        this.role = newRole;
+    }
+
+    public void markRemoved() {
+        this.status = MemberStatus.REMOVED;
+    }
+
+    public void reactivate() {
+        this.status = MemberStatus.ACTIVE;
+        this.role = GroupRole.MEMBER;
+        this.joinedAt = Instant.now();
+    }
+
     public Long getId() {
         return id;
     }

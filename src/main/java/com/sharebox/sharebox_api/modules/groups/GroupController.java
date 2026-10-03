@@ -67,4 +67,18 @@ public class GroupController {
                                                  @PageableDefault(size = 20) Pageable pageable) {
         return groupMemberService.listMembers(id, currentUser.getId(), pageable);
     }
+
+    @PatchMapping("/{id}/members/{userId}")
+    public GroupMemberDto updateMemberRole(@PathVariable Long id, @PathVariable Long userId,
+                                            @Valid @RequestBody UpdateRoleRequest request,
+                                            @AuthenticationPrincipal User currentUser) {
+        return groupMemberService.updateRole(id, userId, request, currentUser.getId());
+    }
+
+    @DeleteMapping("/{id}/members/{userId}")
+    public ResponseEntity<Void> removeMember(@PathVariable Long id, @PathVariable Long userId,
+                                              @AuthenticationPrincipal User currentUser) {
+        groupMemberService.removeMember(id, userId, currentUser.getId());
+        return ResponseEntity.noContent().build();
+    }
 }

@@ -43,7 +43,7 @@ public class RatingService {
             throw new SelfRatingNotAllowedException("No puedes puntuar tu propia publicación.");
         }
 
-        GroupMember authorMembership = groupMemberService.getActiveMembershipOrThrow(groupId, post.getAuthor().getId());
+        GroupMember authorMembership = groupMemberService.getMembershipOrThrow(groupId, post.getAuthor().getId());
 
         short stars = request.stars().shortValue();
         Optional<Rating> existingRating = ratingRepository.findByPostIdAndRaterUserId(postId, rater.getId());
@@ -67,7 +67,7 @@ public class RatingService {
         Rating rating = ratingRepository.findByPostIdAndRaterUserId(postId, rater.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("No has puntuado esta publicación."));
 
-        GroupMember authorMembership = groupMemberService.getActiveMembershipOrThrow(groupId, post.getAuthor().getId());
+        GroupMember authorMembership = groupMemberService.getMembershipOrThrow(groupId, post.getAuthor().getId());
 
         int oldCount = post.getRatingCount();
         int newCount = oldCount - 1;

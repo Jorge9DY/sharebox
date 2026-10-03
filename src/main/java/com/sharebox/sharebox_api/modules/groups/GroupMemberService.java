@@ -9,6 +9,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
+
 @Service
 public class GroupMemberService {
 
@@ -35,12 +37,49 @@ public class GroupMemberService {
         User invitedUser = userRepository.findByEmail(request.email())
                 .orElseThrow(() -> new ResourceNotFoundException("No existe ningún usuario con email " + request.email()));
 
-        if (groupMemberRepository.existsByGroupIdAndUserIdAndStatus(groupId, invitedUser.getId(), MemberStatus.ACTIVE)) {
-            throw new AlreadyGroupMemberException(request.email());
+        Optional<GroupMember> existing = groupMemberRepository.findByGroupIdAndUserId(groupId, invitedUser.getId());
+        if (existing.isPresent()) {
+            GroupMember membership = existing.get();
+            if (membership.getStatus() == MemberStatus.ACTIVE) {
+                throw new AlreadyGroupMemberException(request.email());
+            }
+            // Fue expulsado antes: UNIQUE(group_id, user_id) impide una segunda fila, así que se reactiva la misma.
+            membership.reactivate();
+            return toDto(membership);
         }
 
         GroupMember membership = groupMemberRepository.save(new GroupMember(group, invitedUser, GroupRole.MEMBER));
         return toDto(membership);
+    }
+
+    @Transactional
+    public GroupMemberDto updateRole(Long groupId, Long targetUserId, UpdateRoleRequest request, Long currentUserId) {
+        lockGroup(groupId);
+        groupAuthorizationService.requireAdmin(groupId, currentUserId);
+
+        GroupMember target = getActiveMembershipOrThrow(groupId, targetUserId);
+        if (target.getRole() == GroupRole.ADMIN && request.role() == GroupRole.MEMBER) {
+            requireNotLastAdmin(groupId);
+        }
+
+        target.changeRole(request.role());
+        return toDto(target);
+    }
+
+    /**
+     * Soft delete: la fila pasa a REMOVED, pero sus posts, puntuaciones y total_score se conservan.
+     */
+    @Transactional
+    public void removeMember(Long groupId, Long targetUserId, Long currentUserId) {
+        lockGroup(groupId);
+        groupAuthorizationService.requireAdmin(groupId, currentUserId);
+
+        GroupMember target = getActiveMembershipOrThrow(groupId, targetUserId);
+        if (target.getRole() == GroupRole.ADMIN) {
+            requireNotLastAdmin(groupId);
+        }
+
+        target.markRemoved();
     }
 
     public PageResponse<GroupMemberDto> listMembers(Long groupId, Long currentUserId, Pageable pageable) {
@@ -56,6 +95,34 @@ public class GroupMemberService {
         return groupMemberRepository.findByGroupIdAndUserIdAndStatus(groupId, userId, MemberStatus.ACTIVE)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "El usuario " + userId + " no es miembro activo del grupo " + groupId));
+    }
+
+    /**
+     * Igual que getActiveMembershipOrThrow pero sin filtrar por estado: un miembro expulsado conserva su
+     * fila (y su total_score), y RatingService debe seguir manteniéndolo al día cuando puntúan sus posts.
+     */
+    public GroupMember getMembershipOrThrow(Long groupId, Long userId) {
+        return groupMemberRepository.findByGroupIdAndUserId(groupId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "El usuario " + userId + " no pertenece al grupo " + groupId));
+    }
+
+    /**
+     * Debe ser lo PRIMERO que se ejecuta en updateRole/removeMember: toma SELECT ... FOR UPDATE sobre la fila
+     * del grupo, así que dos cambios de rol/expulsiones simultáneos en el mismo grupo se ejecutan uno tras otro
+     * y todo lo que se lea después (incluida la comprobación de admin) ya ve los cambios del anterior.
+     * El resultado se descarta a propósito: si el grupo no existe, requireAdmin lanzará el mismo 403 de siempre
+     * y no se revela qué ids de grupo existen.
+     */
+    private void lockGroup(Long groupId) {
+        groupRepository.findByIdForUpdate(groupId);
+    }
+
+    private void requireNotLastAdmin(Long groupId) {
+        long activeAdmins = groupMemberRepository.countByGroupIdAndRoleAndStatus(groupId, GroupRole.ADMIN, MemberStatus.ACTIVE);
+        if (activeAdmins <= 1) {
+            throw new LastAdminException();
+        }
     }
 
     private GroupMemberDto toDto(GroupMember member) {

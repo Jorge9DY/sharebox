@@ -14,6 +14,10 @@ public interface GroupMemberRepository extends JpaRepository<GroupMember, Long> 
 
     Optional<GroupMember> findByGroupIdAndUserIdAndStatus(Long groupId, Long userId, MemberStatus status);
 
+    Optional<GroupMember> findByGroupIdAndUserId(Long groupId, Long userId);
+
+    long countByGroupIdAndRoleAndStatus(Long groupId, GroupRole role, MemberStatus status);
+
     @Query("""
             SELECT new com.sharebox.sharebox_api.modules.groups.GroupMemberDto(m.user.id, m.user.username, m.role, m.totalScore)
             FROM GroupMember m
