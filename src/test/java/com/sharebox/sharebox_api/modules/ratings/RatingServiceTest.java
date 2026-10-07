@@ -10,6 +10,8 @@ import com.sharebox.sharebox_api.modules.posts.Post;
 import com.sharebox.sharebox_api.modules.posts.PostService;
 import com.sharebox.sharebox_api.modules.users.User;
 import com.sharebox.sharebox_api.shared.security.GroupAuthorizationService;
+import com.sharebox.sharebox_api.shared.security.NotGroupMemberException;
+import com.sharebox.sharebox_api.shared.web.ResourceNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -17,11 +19,18 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -167,6 +176,85 @@ class RatingServiceTest {
         assertThat(post.getAvgRating()).isEqualTo(0.0); // evita division por cero
         assertThat(authorMembership.getTotalScore()).isEqualTo(0);
         verify(ratingRepository).delete(rating);
+    }
+
+    @Test
+    void rate_siQuienPuntuaNoEsMiembroActivo_lanzaExcepcionYNoModificaNada() {
+        User author = userWithId(1L, "autor");
+        User outsider = userWithId(9L, "ajeno");
+        Post post = postWithState(50L, author, 4.0, 2);
+
+        when(postService.getPostEntityOrThrow(50L)).thenReturn(post);
+        doThrow(new NotGroupMemberException("no eres miembro"))
+                .when(groupAuthorizationService).requireActiveMember(10L, 9L);
+
+        assertThatThrownBy(() -> ratingService.rate(50L, new RateRequest(5), outsider))
+                .isInstanceOf(NotGroupMemberException.class);
+
+        assertThat(post.getRatingCount()).isEqualTo(2);
+        assertThat(post.getAvgRating()).isEqualTo(4.0);
+        verify(ratingRepository, never()).save(any());
+    }
+
+    @Test
+    void deleteRating_sinHaberPuntuadoAntes_lanzaNotFoundYNoModificaNada() {
+        User author = userWithId(1L, "autor");
+        User rater = userWithId(2L, "votante");
+        Post post = postWithState(50L, author, 4.0, 2);
+
+        when(postService.getPostEntityOrThrow(50L)).thenReturn(post);
+        when(ratingRepository.findByPostIdAndRaterUserId(50L, 2L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> ratingService.deleteRating(50L, rater))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        assertThat(post.getRatingCount()).isEqualTo(2);
+        assertThat(post.getAvgRating()).isEqualTo(4.0);
+        verify(ratingRepository, never()).delete(any());
+    }
+
+    /**
+     * Encadena inserciones, una edición y un borrado, y compara el resultado incremental con el calculado
+     * desde cero sobre las puntuaciones que quedan guardadas: si alguna fórmula estuviera mal, divergen.
+     */
+    @Test
+    void secuenciaDeOperaciones_mantieneMediaContadorYScoreIgualesAlCalculoDesdeCero() {
+        User author = userWithId(1L, "autor");
+        User ana = userWithId(2L, "ana");
+        User beto = userWithId(3L, "beto");
+        User cris = userWithId(4L, "cris");
+        Post post = postWithState(50L, author, 0.0, 0);
+        GroupMember authorMembership = membershipWithScore(0);
+
+        // "Base de datos" de ratings en memoria: el mock guarda, busca y borra en este mapa.
+        Map<Long, Rating> stored = new HashMap<>();
+        when(postService.getPostEntityOrThrow(50L)).thenReturn(post);
+        when(groupMemberService.getMembershipOrThrow(10L, 1L)).thenReturn(authorMembership);
+        when(ratingRepository.findByPostIdAndRaterUserId(eq(50L), any()))
+                .thenAnswer(invocation -> Optional.ofNullable(stored.get(invocation.<Long>getArgument(1))));
+        when(ratingRepository.save(any(Rating.class))).thenAnswer(invocation -> {
+            Rating rating = invocation.getArgument(0);
+            stored.put(rating.getRaterUser().getId(), rating);
+            return rating;
+        });
+        doAnswer(invocation -> stored.remove(invocation.<Rating>getArgument(0).getRaterUser().getId()))
+                .when(ratingRepository).delete(any(Rating.class));
+
+        ratingService.rate(50L, new RateRequest(5), ana);   // insert
+        ratingService.rate(50L, new RateRequest(2), beto);  // insert
+        ratingService.rate(50L, new RateRequest(4), cris);  // insert
+        ratingService.rate(50L, new RateRequest(3), ana);   // update: 5 -> 3
+        ratingService.deleteRating(50L, beto);              // delete del 2
+
+        // Quedan ana=3 y cris=4
+        List<Short> remaining = stored.values().stream().map(Rating::getStars).toList();
+        assertThat(remaining).containsExactlyInAnyOrder((short) 3, (short) 4);
+
+        int expectedCount = remaining.size();
+        int expectedSum = remaining.stream().mapToInt(Short::intValue).sum();
+        assertThat(post.getRatingCount()).isEqualTo(expectedCount);
+        assertThat(post.getAvgRating()).isCloseTo((double) expectedSum / expectedCount, within(1e-9));
+        assertThat(authorMembership.getTotalScore()).isEqualTo(expectedSum);
     }
 
     @Test

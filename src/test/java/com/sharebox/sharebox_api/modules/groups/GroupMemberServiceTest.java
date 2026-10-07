@@ -235,6 +235,38 @@ class GroupMemberServiceTest {
         assertThat(target.getStatus()).isEqualTo(MemberStatus.ACTIVE);
     }
 
+    @Test
+    void removeMember_siQuienLoPideNoEsAdmin_noTocaNada() {
+        doThrow(new InsufficientRoleException("no eres admin")).when(groupAuthorizationService).requireAdmin(10L, 3L);
+
+        assertThatThrownBy(() -> groupMemberService.removeMember(10L, 2L, 3L))
+                .isInstanceOf(InsufficientRoleException.class);
+
+        verify(groupMemberRepository, never()).findByGroupIdAndUserIdAndStatus(any(), any(), any());
+    }
+
+    @Test
+    void removeMember_sobreUnUsuarioQueNoEsMiembroActivo_lanzaNotFound() {
+        when(groupMemberRepository.findByGroupIdAndUserIdAndStatus(10L, 99L, MemberStatus.ACTIVE))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> groupMemberService.removeMember(10L, 99L, 1L))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void removeMember_bloqueaLaFilaDelGrupoANTESDeComprobarPermisos() {
+        GroupMember target = membership(2L, "dani", GroupRole.MEMBER);
+        when(groupMemberRepository.findByGroupIdAndUserIdAndStatus(10L, 2L, MemberStatus.ACTIVE))
+                .thenReturn(Optional.of(target));
+
+        groupMemberService.removeMember(10L, 2L, 1L);
+
+        InOrder order = inOrder(groupRepository, groupAuthorizationService);
+        order.verify(groupRepository).findByIdForUpdate(10L);
+        order.verify(groupAuthorizationService).requireAdmin(10L, 1L);
+    }
+
     // ---------- getMembershipOrThrow ----------
 
     @Test
