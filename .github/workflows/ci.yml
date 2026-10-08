@@ -1,0 +1,46 @@
+# Integración continua: compila y ejecuta todos los tests (unitarios + integración con Testcontainers)
+# en cada push a cualquier rama y en cada pull request.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+# Si llegan varios push seguidos a la misma rama, solo interesa el resultado del último.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Mínimo privilegio: el workflow solo necesita leer el código.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+
+      - name: Instalar Java 25 (Temurin) con caché de dependencias Maven
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      # No hacen falta secretos: los tests aportan su propio JWT_SECRET de prueba, mockean TMDb
+      # y levantan Postgres con Testcontainers (Docker ya viene instalado en ubuntu-latest).
+      - name: Compilar y ejecutar los tests
+        run: ./mvnw -B verify
+
+      - name: Guardar los informes de tests si algo falla
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-reports
+          path: target/surefire-reports/
+          retention-days: 7
