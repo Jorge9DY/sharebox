@@ -1,11 +1,14 @@
+# Configuración común a todos los entornos.
+# Los valores por defecto de la base de datos son los del docker-compose.yml local: no son secretos reales.
+# En producción se activa el perfil "prod" (application-prod.yml), que no admite valores por defecto.
 spring:
   application:
     name: sharebox-api
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/redsocial
-    username: redsocial_user
-    password: dev_password_change_me
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/redsocial}
+    username: ${DB_USERNAME:redsocial_user}
+    password: ${DB_PASSWORD:dev_password_change_me}
 
   jpa:
     hibernate:
@@ -22,12 +25,17 @@ spring:
         max-page-size: 100
 
 server:
-  port: 8080
+  port: ${PORT:8080}
 
 app:
   jwt:
-    secret: ${JWT_SECRET:dev-only-secret-key-change-me-please-32-bytes-minimum!!}
+    # Sin valor por defecto a propósito: la aplicación no arranca si falta JWT_SECRET (mínimo 32 bytes).
+    secret: ${JWT_SECRET}
     expiration-minutes: 60
   tmdb:
     api-key: ${TMDB_API_KEY:}
     base-url: https://api.themoviedb.org/3
+  cors:
+    # Orígenes del frontend autorizados a llamar a la API desde el navegador, separados por comas.
+    # Vacío = ninguno (las llamadas desde curl/Postman/otro backend no usan CORS y no se ven afectadas).
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}

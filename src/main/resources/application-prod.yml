@@ -1,0 +1,15 @@
+# Perfil de producción (SPRING_PROFILES_ACTIVE=prod). Se combina con application.yml y prevalece sobre él.
+# Ningún valor tiene "por defecto": si falta una variable, la aplicación no arranca.
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+  jpa:
+    show-sql: false
+
+server:
+  # Detrás del proxy de la plataforma de despliegue: confiar en X-Forwarded-* para conocer la IP,
+  # el esquema (https) y el host reales del cliente.
+  forward-headers-strategy: framework
