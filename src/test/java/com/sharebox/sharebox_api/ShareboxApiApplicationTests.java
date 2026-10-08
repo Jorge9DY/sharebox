@@ -1,12 +1,10 @@
 package com.sharebox.sharebox_api;
 
+import com.sharebox.sharebox_api.integration.AbstractIntegrationTest;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 
-// app.jwt.secret no tiene valor por defecto (la app no arranca sin JWT_SECRET): el test aporta uno propio,
-// válido solo para firmar tokens dentro de los tests.
-@SpringBootTest(properties = "app.jwt.secret=test-only-secret-key-at-least-32-bytes-long")
-class ShareboxApiApplicationTests {
+// Arranca la aplicación completa contra el Postgres de Testcontainers (ya no necesita docker compose levantado).
+class ShareboxApiApplicationTests extends AbstractIntegrationTest {
 
 	@Test
 	void contextLoads() {
