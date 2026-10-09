@@ -24,6 +24,10 @@ spring:
       pageable:
         max-page-size: 100
 
+springdoc:
+  # La API solo produce JSON: sin esto, la documentación anuncia "*/*" en las respuestas.
+  default-produces-media-type: application/json
+
 server:
   port: ${PORT:8080}
 
