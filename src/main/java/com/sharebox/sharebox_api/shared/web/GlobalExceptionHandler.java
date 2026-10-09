@@ -41,7 +41,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ErrorResponse> handleApiException(ApiException ex, HttpServletRequest request) {
-        return build(ex.getStatus(), ex.getErrorCode(), ex.getMessage(), request.getRequestURI());
+        ErrorResponse body = new ErrorResponse(Instant.now(), ex.getStatus().value(), ex.getErrorCode(),
+                ex.getMessage(), request.getRequestURI());
+        // Cabeceras propias de la excepción (p. ej. Retry-After en un 429); vacías en la mayoría.
+        return ResponseEntity.status(ex.getStatus()).headers(ex.getHeaders()).body(body);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

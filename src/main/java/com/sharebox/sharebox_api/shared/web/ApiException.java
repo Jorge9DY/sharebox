@@ -1,5 +1,6 @@
 package com.sharebox.sharebox_api.shared.web;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 
 public abstract class ApiException extends RuntimeException {
@@ -19,5 +20,10 @@ public abstract class ApiException extends RuntimeException {
 
     public String getErrorCode() {
         return errorCode;
+    }
+
+    /** Cabeceras HTTP adicionales para la respuesta de error. Por defecto ninguna; una subclase puede añadirlas. */
+    public HttpHeaders getHeaders() {
+        return new HttpHeaders();
     }
 }

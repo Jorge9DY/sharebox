@@ -11,11 +11,14 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final LoginAttemptLimiter loginAttemptLimiter;
 
-    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
+    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
+                       LoginAttemptLimiter loginAttemptLimiter) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.loginAttemptLimiter = loginAttemptLimiter;
     }
 
     public AuthResponseDto register(RegisterRequest request) {
@@ -32,7 +35,11 @@ public class AuthService {
         return new AuthResponseDto(jwtService.generateToken(user.getId()));
     }
 
-    public AuthResponseDto login(LoginRequest request) {
+    public AuthResponseDto login(LoginRequest request, String clientIp) {
+        // Primero el límite: si está agotado se responde 429 SIN mirar la contraseña, aunque fuera correcta;
+        // si no, un atacante distinguiría por la respuesta cuándo ha acertado.
+        loginAttemptLimiter.acquire(request.email(), clientIp);
+
         User user = userRepository.findByEmail(request.email())
                 .orElseThrow(InvalidCredentialsException::new);
 
@@ -40,6 +47,7 @@ public class AuthService {
             throw new InvalidCredentialsException();
         }
 
+        loginAttemptLimiter.onSuccess(request.email(), clientIp);
         return new AuthResponseDto(jwtService.generateToken(user.getId()));
     }
 }

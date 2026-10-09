@@ -15,6 +15,9 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -28,6 +31,11 @@ class AuthServiceTest {
 
     @Mock
     private JwtService jwtService;
+
+    @Mock
+    private LoginAttemptLimiter loginAttemptLimiter;
+
+    private static final String IP = "203.0.113.7";
 
     @InjectMocks
     private AuthService authService;
@@ -79,9 +87,24 @@ class AuthServiceTest {
         when(passwordEncoder.matches(request.password(), user.getPasswordHash())).thenReturn(true);
         when(jwtService.generateToken(1L)).thenReturn("token-123");
 
-        AuthResponseDto response = authService.login(request);
+        AuthResponseDto response = authService.login(request, IP);
 
         assertThat(response.token()).isEqualTo("token-123");
+        verify(loginAttemptLimiter).acquire("ana@example.com", IP);
+        verify(loginAttemptLimiter).onSuccess("ana@example.com", IP); // devuelve la reserva
+    }
+
+    @Test
+    void login_conLimiteAgotado_lanza429SinBuscarUsuarioNiComprobarPassword() {
+        LoginRequest request = new LoginRequest("ana@example.com", "password123");
+        doThrow(new TooManyLoginAttemptsException(600)).when(loginAttemptLimiter).acquire("ana@example.com", IP);
+
+        assertThatThrownBy(() -> authService.login(request, IP))
+                .isInstanceOf(TooManyLoginAttemptsException.class);
+
+        // Ni siquiera se mira si la contraseña es correcta: la respuesta no puede delatar un acierto.
+        verify(userRepository, never()).findByEmail(any());
+        verify(passwordEncoder, never()).matches(any(), any());
     }
 
     @Test
@@ -89,7 +112,7 @@ class AuthServiceTest {
         LoginRequest request = new LoginRequest("no-existe@example.com", "password123");
         when(userRepository.findByEmail(request.email())).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> authService.login(request))
+        assertThatThrownBy(() -> authService.login(request, IP))
                 .isInstanceOf(InvalidCredentialsException.class);
     }
 
@@ -102,7 +125,9 @@ class AuthServiceTest {
         when(userRepository.findByEmail(request.email())).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(request.password(), user.getPasswordHash())).thenReturn(false);
 
-        assertThatThrownBy(() -> authService.login(request))
+        assertThatThrownBy(() -> authService.login(request, IP))
                 .isInstanceOf(InvalidCredentialsException.class);
+
+        verify(loginAttemptLimiter, never()).onSuccess(any(), any()); // el fallo se queda contado
     }
 }

@@ -35,6 +35,13 @@ app:
   tmdb:
     api-key: ${TMDB_API_KEY:}
     base-url: https://api.themoviedb.org/3
+  login-limit:
+    # Intentos de login fallidos permitidos por ventana, por email y por IP; al superarlos -> 429.
+    max-failures-per-email: 5
+    max-failures-per-ip: 20
+    window: 15m
+    # Cada cuánto se borran de memoria las ventanas ya caducadas.
+    purge-interval: 5m
   cors:
     # Orígenes del frontend autorizados a llamar a la API desde el navegador, separados por comas.
     # Vacío = ninguno (las llamadas desde curl/Postman/otro backend no usan CORS y no se ven afectadas).
