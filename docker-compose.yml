@@ -1,3 +1,13 @@
+# Sharebox en local con un solo comando:
+#   cp .env.example .env      (y rellena al menos JWT_SECRET)
+#   docker compose up --build
+# API en http://localhost:8080 (Swagger UI: /swagger-ui.html) y Postgres en localhost:5432.
+#
+# Para desarrollar ejecutando la app desde el IDE o con ./mvnw, levanta solo la base de datos:
+#   docker compose up -d db
+#
+# Las variables ${...} se toman del entorno o del archivo .env de esta carpeta (que no se sube a Git).
+
 services:
   db:
     image: postgres:16
@@ -5,11 +15,40 @@ services:
     environment:
       POSTGRES_DB: redsocial
       POSTGRES_USER: redsocial_user
-      POSTGRES_PASSWORD: dev_password_change_me
+      # Solo se aplica al CREAR el volumen: si ya existe, cambiarla aquí no cambia la contraseña real.
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-dev_password_change_me}
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    # "Sano" = acepta conexiones, no solo que el contenedor exista. La API espera a este estado.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U redsocial_user -d redsocial"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    image: sharebox-api:local
+    # Sin "restart": si falta configuración, mejor que se pare una vez con el error claro
+    # que reiniciarse en bucle repitiéndolo.
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Opcional AQUÍ a propósito: Compose interpreta todo el archivo, y exigirla impediría levantar
+      # solo la base de datos ("docker compose up -d db"). Si falta, es la app la que no arranca
+      # y explica qué hacer (JwtService).
+      JWT_SECRET: ${JWT_SECRET:-}
+      TMDB_API_KEY: ${TMDB_API_KEY:-}
+      # Dentro de la red de Compose, Postgres se llama "db" (el nombre del servicio), no localhost.
+      DB_URL: jdbc:postgresql://db:5432/redsocial
+      DB_USERNAME: redsocial_user
+      DB_PASSWORD: ${DB_PASSWORD:-dev_password_change_me}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+    ports:
+      - "8080:8080"
 
 volumes:
   postgres_data:

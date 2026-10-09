@@ -1,0 +1,22 @@
+# Lo que NO se envía a Docker al construir la imagen (el "contexto de construcción").
+# Más pequeño = construcción más rápida; y ningún secreto local puede acabar dentro de una imagen.
+
+# Secretos locales
+.env
+
+# Resultados de compilación locales (la imagen compila desde cero)
+target/
+
+# Control de versiones, CI e IDEs
+.git/
+.github/
+.idea/
+.vscode/
+*.iml
+
+# Documentación y especificación del proyecto (no hacen falta para compilar)
+*.md
+.context/
+
+# Configuración local de herramientas
+.claude/
