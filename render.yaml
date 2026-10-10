@@ -1,0 +1,38 @@
+# Blueprint de Render: el servicio de la demo descrito como código (https://render.com/docs/blueprint-spec).
+# Render lo lee de este repositorio al crear el servicio con "New > Blueprint".
+#
+# Los secretos NO están aquí:
+#   - JWT_SECRET lo genera Render (valor aleatorio de 256 bits).
+#   - Los marcados con "sync: false" Render los pide en su web al crear el Blueprint
+#     (conexión a la base de datos de Neon y API key de TMDb).
+services:
+  - type: web
+    name: sharebox-api
+    runtime: docker          # construye el Dockerfile de la raíz (Fase 14)
+    plan: free               # 0,1 CPU y 512 MB; se duerme tras 15 min sin tráfico
+    region: frankfurt        # cerca de los usuarios y de la base de datos de Neon (eu-central-1)
+    branch: main
+    healthCheckPath: /api/health
+    # Solo despliega un commit de main si la CI (GitHub Actions, Fase 11) ha pasado.
+    autoDeployTrigger: checksPass
+    envVars:
+      # prod: sin valores por defecto, sin SQL en el log, X-Forwarded-* del proxy de Render.
+      # demo: crea los datos de ejemplo la primera vez (DemoDataSeeder).
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod,demo
+      # Ajuste para 0,1 CPU: solo el compilador JIT rápido (C1). Medido simulando el plan free en local
+      # (--cpus 0.1 --memory 512m): arranque de 196 s a 105 s y memoria de 292 a 242 MB. Con más CPU
+      # (plan de pago) conviene quitarlo para recuperar el rendimiento del compilador optimizador (C2).
+      - key: JAVA_TOOL_OPTIONS
+        value: -XX:TieredStopAtLevel=1
+      - key: JWT_SECRET
+        generateValue: true
+      # p. ej. jdbc:postgresql://ep-xxxx.eu-central-1.aws.neon.tech/neondb?sslmode=require
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: TMDB_API_KEY
+        sync: false
