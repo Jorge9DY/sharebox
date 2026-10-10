@@ -2,7 +2,9 @@ package com.sharebox.sharebox_api.demo;
 
 import com.sharebox.sharebox_api.modules.auth.AuthService;
 import com.sharebox.sharebox_api.modules.auth.RegisterRequest;
+import com.sharebox.sharebox_api.modules.groups.AlreadyGroupMemberException;
 import com.sharebox.sharebox_api.modules.groups.CreateGroupRequest;
+import com.sharebox.sharebox_api.modules.groups.GroupDto;
 import com.sharebox.sharebox_api.modules.groups.GroupMemberService;
 import com.sharebox.sharebox_api.modules.groups.GroupService;
 import com.sharebox.sharebox_api.modules.groups.InviteMemberRequest;
@@ -17,12 +19,15 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Datos de ejemplo para la demo pública (solo con el perfil "demo"; nunca como migración Flyway, para no
@@ -77,56 +82,84 @@ public class DemoDataSeeder implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        seed();
+        // Un ApplicationRunner que lanza una excepción detiene el arranque de Spring: la demo es secundaria,
+        // la API tiene que arrancar igualmente.
+        try {
+            seed();
+        } catch (RuntimeException ex) {
+            log.error("No se pudieron crear los datos de demo; la API arranca igualmente.", ex);
+        }
     }
 
-    /** Idempotente: si el usuario demo ya existe (arranques posteriores), no hace nada. */
+    /**
+     * Idempotente PASO A PASO: cada usuario, el grupo, cada invitación y cada post se crean solo si faltan.
+     * Así un arranque posterior completa lo que quedó a medias (p. ej. si TMDb falló la primera vez), y
+     * repone los posts de demo que un visitante haya borrado.
+     */
     public void seed() {
-        if (userRepository.existsByEmail(DEMO_EMAIL)) {
-            log.info("Datos de demo ya presentes: no se vuelven a crear.");
-            return;
-        }
-
         Map<String, User> users = new HashMap<>();
-        users.put("carla", register("carla", randomPassword()));
-        users.put("ana", register("ana", randomPassword()));
-        users.put("beto", register("beto", randomPassword()));
-        users.put("demo", registerDemo());
+        users.put("carla", findOrRegister("carla.demo@sharebox.app", "carla", randomPassword()));
+        users.put("ana", findOrRegister("ana.demo@sharebox.app", "ana", randomPassword()));
+        users.put("beto", findOrRegister("beto.demo@sharebox.app", "beto", randomPassword()));
+        users.put("demo", findOrRegister(DEMO_EMAIL, "demo", DEMO_PASSWORD));
 
         User owner = users.get("carla");
-        Long groupId = groupService.create(new CreateGroupRequest(GROUP_NAME), owner).id();
+        Long groupId = findOrCreateGroup(owner);
         for (String name : List.of("ana", "beto", "demo")) {
-            groupMemberService.invite(groupId, new InviteMemberRequest(users.get(name).getEmail()), owner.getId());
+            try {
+                groupMemberService.invite(groupId, new InviteMemberRequest(users.get(name).getEmail()), owner.getId());
+            } catch (AlreadyGroupMemberException alreadyMember) {
+                // arranques posteriores: ya estaba
+            }
         }
 
+        Set<String> existingPosts = postService.listForGroup(groupId, owner.getId(), PageRequest.of(0, 100)).content().stream()
+                .map(post -> postKey(post.movie().tmdbId(), post.author().username()))
+                .collect(Collectors.toSet());
+
         int created = 0;
+        int failed = 0;
         for (DemoPost demoPost : POSTS) {
+            if (existingPosts.contains(postKey(demoPost.tmdbId(), demoPost.author()))) {
+                continue;
+            }
             Long postId;
             try {
                 postId = postService.create(groupId,
                         new CreatePostRequest(demoPost.tmdbId(), demoPost.description()), users.get(demoPost.author())).id();
             } catch (RuntimeException ex) {
-                // TMDb caído, sin API key o película inexistente: la demo sigue siendo útil sin ese post.
-                log.warn("Demo: no se pudo publicar la película TMDb {} ({}). Se omite.", demoPost.tmdbId(), ex.getMessage());
+                // TMDb caído, sin API key o película inexistente: la demo sigue siendo útil sin ese post,
+                // y el próximo arranque lo volverá a intentar.
+                log.warn("Demo: no se pudo publicar la película TMDb {} ({}). Se reintentará en el próximo arranque.",
+                        demoPost.tmdbId(), ex.getMessage());
+                failed++;
                 continue;
             }
             demoPost.ratings().forEach((rater, stars) ->
                     ratingService.rate(postId, new RateRequest(stars), users.get(rater)));
             created++;
         }
-        log.info("Datos de demo creados: 4 usuarios, 1 grupo, {} de {} posts. Usuario demo: {}",
-                created, POSTS.size(), DEMO_EMAIL);
+        log.info("Datos de demo: {} posts creados ahora, {} ya existían, {} fallidos. Usuario demo: {}",
+                created, POSTS.size() - created - failed, failed, DEMO_EMAIL);
     }
 
-    private User registerDemo() {
-        authService.register(new RegisterRequest(DEMO_EMAIL, "demo", DEMO_PASSWORD));
-        return userRepository.findByEmail(DEMO_EMAIL).orElseThrow();
+    private User findOrRegister(String email, String username, String password) {
+        return userRepository.findByEmail(email).orElseGet(() -> {
+            authService.register(new RegisterRequest(email, username, password));
+            return userRepository.findByEmail(email).orElseThrow();
+        });
     }
 
-    private User register(String username, String password) {
-        String email = username + ".demo@sharebox.app";
-        authService.register(new RegisterRequest(email, username, password));
-        return userRepository.findByEmail(email).orElseThrow();
+    private Long findOrCreateGroup(User owner) {
+        return groupService.listForMember(owner.getId(), PageRequest.of(0, 50)).content().stream()
+                .filter(group -> GROUP_NAME.equals(group.name()))
+                .map(GroupDto::id)
+                .findFirst()
+                .orElseGet(() -> groupService.create(new CreateGroupRequest(GROUP_NAME), owner).id());
+    }
+
+    private static String postKey(Long tmdbId, String authorUsername) {
+        return tmdbId + ":" + authorUsername;
     }
 
     private String randomPassword() {

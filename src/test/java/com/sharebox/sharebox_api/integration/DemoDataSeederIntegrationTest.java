@@ -82,6 +82,20 @@ class DemoDataSeederIntegrationTest extends AbstractIntegrationTest {
         seeder.seed();
         assertThat(JsonPath.<Integer>read(getJson("/api/groups/" + groupId + "/posts", token), "$.totalElements")).isEqualTo(4);
         assertThat(JsonPath.<Integer>read(getJson("/api/groups/" + groupId + "/members", token), "$.totalElements")).isEqualTo(4);
+
+        // Lo que pasó en producción: TMDb falló la primera vez. Cuando vuelve a estar disponible, el siguiente
+        // arranque completa SOLO lo que faltaba (el post de Pulp Fiction con sus puntuaciones).
+        cacheMovie(680, "Pulp Fiction");
+        seeder.seed();
+        assertThat(JsonPath.<Integer>read(getJson("/api/groups/" + groupId + "/posts", token), "$.totalElements")).isEqualTo(5);
+        assertThat(scoreOf(groupId, token, "ana")).isEqualTo(21); // 14 + (4 + 3)
+        assertThat(JsonPath.<Integer>read(getJson("/api/groups/" + groupId + "/members", token), "$.totalElements")).isEqualTo(4);
+    }
+
+    private int scoreOf(long groupId, String token, String username) throws Exception {
+        List<Integer> scores = JsonPath.read(getJson("/api/groups/" + groupId + "/ranking", token),
+                "$.content[?(@.user.username=='%s')].totalScore".formatted(username));
+        return scores.getFirst();
     }
 
     private void cacheMovie(long tmdbId, String title) {
