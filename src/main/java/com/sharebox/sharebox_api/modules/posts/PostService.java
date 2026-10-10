@@ -10,6 +10,7 @@ import com.sharebox.sharebox_api.modules.users.UserSummaryDto;
 import com.sharebox.sharebox_api.shared.security.GroupAuthorizationService;
 import com.sharebox.sharebox_api.shared.web.PageResponse;
 import com.sharebox.sharebox_api.shared.web.ResourceNotFoundException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,13 +22,16 @@ public class PostService {
     private final GroupService groupService;
     private final MovieService movieService;
     private final GroupAuthorizationService groupAuthorizationService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public PostService(PostRepository postRepository, GroupService groupService,
-                        MovieService movieService, GroupAuthorizationService groupAuthorizationService) {
+                        MovieService movieService, GroupAuthorizationService groupAuthorizationService,
+                        ApplicationEventPublisher eventPublisher) {
         this.postRepository = postRepository;
         this.groupService = groupService;
         this.movieService = movieService;
         this.groupAuthorizationService = groupAuthorizationService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -79,6 +83,9 @@ public class PostService {
             groupAuthorizationService.requireAdmin(groupId, currentUserId);
         }
 
+        // ANTES de borrar: sus ratings aún existen (después los borra ON DELETE CASCADE) y quien escuche
+        // el evento puede usarlos. Los listeners se ejecutan aquí mismo, dentro de esta transacción.
+        eventPublisher.publishEvent(new PostDeletingEvent(post.getId(), groupId, post.getAuthor().getId()));
         postRepository.delete(post);
     }
 

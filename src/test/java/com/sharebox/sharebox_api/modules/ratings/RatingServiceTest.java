@@ -7,6 +7,7 @@ import com.sharebox.sharebox_api.modules.groups.GroupRole;
 import com.sharebox.sharebox_api.modules.groups.MemberStatus;
 import com.sharebox.sharebox_api.modules.movies.Movie;
 import com.sharebox.sharebox_api.modules.posts.Post;
+import com.sharebox.sharebox_api.modules.posts.PostDeletingEvent;
 import com.sharebox.sharebox_api.modules.posts.PostService;
 import com.sharebox.sharebox_api.modules.users.User;
 import com.sharebox.sharebox_api.shared.security.GroupAuthorizationService;
@@ -274,5 +275,27 @@ class RatingServiceTest {
         assertThat(post.getRatingCount()).isEqualTo(1);
         assertThat(post.getAvgRating()).isEqualTo(5.0); // queda el voto de 5
         assertThat(authorMembership.getTotalScore()).isEqualTo(5); // 8 - 3
+    }
+
+    // ---------- borrado de un post ----------
+
+    @Test
+    void onPostDeleting_restaAlAutorLasEstrellasQueRecibioEsePost() {
+        GroupMember authorMembership = membershipWithScore(20);
+        when(ratingRepository.sumStarsByPostId(50L)).thenReturn(9L);
+        when(groupMemberService.getMembershipOrThrow(10L, 1L)).thenReturn(authorMembership);
+
+        ratingService.onPostDeleting(new PostDeletingEvent(50L, 10L, 1L));
+
+        assertThat(authorMembership.getTotalScore()).isEqualTo(11); // 20 - 9
+    }
+
+    @Test
+    void onPostDeleting_sinRatings_noTocaNingunaMembresia() {
+        when(ratingRepository.sumStarsByPostId(50L)).thenReturn(0L);
+
+        ratingService.onPostDeleting(new PostDeletingEvent(50L, 10L, 1L));
+
+        verify(groupMemberService, never()).getMembershipOrThrow(any(), any());
     }
 }

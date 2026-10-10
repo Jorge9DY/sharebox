@@ -3,10 +3,12 @@ package com.sharebox.sharebox_api.modules.ratings;
 import com.sharebox.sharebox_api.modules.groups.GroupMember;
 import com.sharebox.sharebox_api.modules.groups.GroupMemberService;
 import com.sharebox.sharebox_api.modules.posts.Post;
+import com.sharebox.sharebox_api.modules.posts.PostDeletingEvent;
 import com.sharebox.sharebox_api.modules.posts.PostService;
 import com.sharebox.sharebox_api.modules.users.User;
 import com.sharebox.sharebox_api.shared.security.GroupAuthorizationService;
 import com.sharebox.sharebox_api.shared.web.ResourceNotFoundException;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -77,6 +79,22 @@ public class RatingService {
         authorMembership.addToScore(-rating.getStars());
 
         ratingRepository.delete(rating);
+    }
+
+    /**
+     * Mantiene la invariante total_score = suma de estrellas recibidas cuando se borra un post: sus ratings
+     * van a desaparecer por ON DELETE CASCADE, así que el autor pierde esas estrellas. Se ejecuta de forma
+     * síncrona dentro de la transacción de PostService.delete: si el borrado falla, esto también se deshace.
+     */
+    @EventListener
+    @Transactional
+    public void onPostDeleting(PostDeletingEvent event) {
+        long stars = ratingRepository.sumStarsByPostId(event.postId());
+        if (stars == 0) {
+            return;
+        }
+        GroupMember authorMembership = groupMemberService.getMembershipOrThrow(event.groupId(), event.authorId());
+        authorMembership.addToScore((int) -stars);
     }
 
     private void insertNewRating(Post post, GroupMember authorMembership, User rater, short stars) {

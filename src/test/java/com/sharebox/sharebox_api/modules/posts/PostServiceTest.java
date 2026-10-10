@@ -10,9 +10,11 @@ import com.sharebox.sharebox_api.shared.security.InsufficientRoleException;
 import com.sharebox.sharebox_api.shared.security.NotGroupMemberException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Optional;
@@ -21,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -39,6 +42,9 @@ class PostServiceTest {
 
     @Mock
     private GroupAuthorizationService groupAuthorizationService;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private PostService postService;
@@ -120,6 +126,20 @@ class PostServiceTest {
     }
 
     @Test
+    void delete_publicaElEventoANTESDeBorrar_paraQueLosRatingsSiganExistiendo() {
+        User author = userWithId(1L, "ana");
+        Post post = new Post(groupWithId(10L), author, movieWithId(5L), "desc");
+        ReflectionTestUtils.setField(post, "id", 50L);
+        when(postRepository.findById(50L)).thenReturn(Optional.of(post));
+
+        postService.delete(10L, 50L, 1L);
+
+        InOrder order = inOrder(eventPublisher, postRepository);
+        order.verify(eventPublisher).publishEvent(new PostDeletingEvent(50L, 10L, 1L));
+        order.verify(postRepository).delete(post);
+    }
+
+    @Test
     void delete_comoAdminNoAutor_borraElPost() {
         User author = userWithId(1L, "ana");
         Post post = new Post(groupWithId(10L), author, movieWithId(5L), "desc");
@@ -146,5 +166,6 @@ class PostServiceTest {
                 .isInstanceOf(InsufficientRoleException.class);
 
         verify(postRepository, never()).delete(any());
+        verify(eventPublisher, never()).publishEvent(any()); // sin borrado, nadie debe restar estrellas
     }
 }
