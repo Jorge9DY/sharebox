@@ -36,3 +36,29 @@ services:
         sync: false
       - key: TMDB_API_KEY
         sync: false
+      # Origen del frontend de demostración (servicio de abajo), el único autorizado por CORS (Fase 9).
+      # Si Render le asigna otra URL porque el nombre está ocupado, hay que ajustar este valor.
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://sharebox-demo.onrender.com
+
+  # Frontend de demostración (Fase 16): HTML/CSS/JS sin compilación, servido como sitio estático (gratis).
+  # Es solo un cliente más de la API: no comparte código con ella.
+  - type: web
+    name: sharebox-demo      # URL esperada: https://sharebox-demo.onrender.com
+    runtime: static
+    staticPublishPath: frontend
+    buildCommand: echo "Static site, no build step"   # Render exige un buildCommand en servicios no Docker
+    branch: main
+    autoDeployTrigger: checksPass
+    headers:
+      # Defensa en profundidad frente a XSS: solo scripts y estilos de este sitio, imágenes de aquí y de TMDB,
+      # peticiones solo a la API, y la página no se puede incrustar en otra (frame-ancestors).
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://image.tmdb.org; connect-src 'self' https://sharebox-api.onrender.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff

@@ -20,3 +20,6 @@ target/
 
 # Configuración local de herramientas
 .claude/
+
+# Frontend de demostración: se despliega aparte como sitio estático (render.yaml)
+frontend/
