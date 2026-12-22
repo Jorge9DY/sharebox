@@ -117,7 +117,7 @@ class PostServiceTest {
         Post post = new Post(groupWithId(10L), author, movieWithId(5L), "desc");
         ReflectionTestUtils.setField(post, "id", 50L);
 
-        when(postRepository.findById(50L)).thenReturn(Optional.of(post));
+        when(postRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(post));
 
         postService.delete(10L, 50L, 1L);
 
@@ -130,7 +130,7 @@ class PostServiceTest {
         User author = userWithId(1L, "ana");
         Post post = new Post(groupWithId(10L), author, movieWithId(5L), "desc");
         ReflectionTestUtils.setField(post, "id", 50L);
-        when(postRepository.findById(50L)).thenReturn(Optional.of(post));
+        when(postRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(post));
 
         postService.delete(10L, 50L, 1L);
 
@@ -145,7 +145,7 @@ class PostServiceTest {
         Post post = new Post(groupWithId(10L), author, movieWithId(5L), "desc");
         ReflectionTestUtils.setField(post, "id", 50L);
 
-        when(postRepository.findById(50L)).thenReturn(Optional.of(post));
+        when(postRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(post));
 
         postService.delete(10L, 50L, 2L);
 
@@ -159,7 +159,7 @@ class PostServiceTest {
         Post post = new Post(groupWithId(10L), author, movieWithId(5L), "desc");
         ReflectionTestUtils.setField(post, "id", 50L);
 
-        when(postRepository.findById(50L)).thenReturn(Optional.of(post));
+        when(postRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(post));
         doThrow(new InsufficientRoleException("no eres admin")).when(groupAuthorizationService).requireAdmin(10L, 2L);
 
         assertThatThrownBy(() -> postService.delete(10L, 50L, 2L))

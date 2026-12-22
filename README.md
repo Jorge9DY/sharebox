@@ -21,7 +21,7 @@ El proyecto es sobre todo un backend: una **API REST con Java 25, Spring Boot 4 
 
 ## Decisiones técnicas
 
-**El ranking no se calcula al leerlo.** Cada voto actualiza de forma incremental la media de la publicación y el total de su autor, así que leer el ranking es un `ORDER BY` sobre una columna. El precio es mantener una invariante: los totales deben cuadrar también al cambiar un voto, quitarlo o borrar la publicación. Código: [`RatingService`](src/main/java/com/sharebox/sharebox_api/modules/ratings/RatingService.java)
+**El ranking no se calcula al leerlo.** Cada voto actualiza de forma incremental la media de la publicación y el total de su autor, así que leer el ranking es un `ORDER BY` sobre una columna. El precio es mantener una invariante: los totales deben cuadrar también al cambiar un voto, quitarlo o borrar la publicación, y también con votos simultáneos. Código: [`RatingService`](src/main/java/com/sharebox/sharebox_api/modules/ratings/RatingService.java)
 
 **Un grupo nunca se queda sin administrador, ni con peticiones simultáneas.** Si dos administradores se degradan mutuamente a la vez, una transacción normal deja pasar a ambos. La fila del grupo se bloquea antes de comprobar la regla, y un test repite esa carrera 40 veces contra PostgreSQL. Código: [`GroupMemberService`](src/main/java/com/sharebox/sharebox_api/modules/groups/GroupMemberService.java), [test](src/test/java/com/sharebox/sharebox_api/integration/LastAdminConcurrencyIntegrationTest.java)
 

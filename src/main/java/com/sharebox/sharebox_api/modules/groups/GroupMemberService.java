@@ -1,5 +1,6 @@
 package com.sharebox.sharebox_api.modules.groups;
 
+import com.sharebox.sharebox_api.modules.users.EmailAddresses;
 import com.sharebox.sharebox_api.modules.users.User;
 import com.sharebox.sharebox_api.modules.users.UserRepository;
 import com.sharebox.sharebox_api.shared.security.GroupAuthorizationService;
@@ -34,7 +35,7 @@ public class GroupMemberService {
         Group group = groupRepository.findById(groupId)
                 .orElseThrow(() -> new ResourceNotFoundException("No existe ningún grupo con id " + groupId));
 
-        User invitedUser = userRepository.findByEmail(request.email())
+        User invitedUser = userRepository.findByEmail(EmailAddresses.normalize(request.email()))
                 .orElseThrow(() -> new ResourceNotFoundException("No existe ningún usuario con email " + request.email()));
 
         Optional<GroupMember> existing = groupMemberRepository.findByGroupIdAndUserId(groupId, invitedUser.getId());
@@ -100,9 +101,10 @@ public class GroupMemberService {
     /**
      * Igual que getActiveMembershipOrThrow pero sin filtrar por estado: un miembro expulsado conserva su
      * fila (y su total_score), y RatingService debe seguir manteniéndolo al día cuando puntúan sus posts.
+     * Bloquea la fila hasta el final de la transacción: dos posts del mismo autor pueden recibir votos a la vez.
      */
-    public GroupMember getMembershipOrThrow(Long groupId, Long userId) {
-        return groupMemberRepository.findByGroupIdAndUserId(groupId, userId)
+    public GroupMember getMembershipForUpdateOrThrow(Long groupId, Long userId) {
+        return groupMemberRepository.findByGroupIdAndUserIdForUpdate(groupId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "El usuario " + userId + " no pertenece al grupo " + groupId));
     }

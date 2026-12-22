@@ -12,10 +12,16 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.Instant;
 
+/**
+ * Con @DynamicUpdate, cada UPDATE escribe solo las columnas que han cambiado. Sin él, un cambio de rol volvería
+ * a escribir también el total_score que leyó y desharía un voto recibido entretanto.
+ */
 @Entity
+@DynamicUpdate
 @Table(name = "group_members")
 public class GroupMember {
 

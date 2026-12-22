@@ -1,5 +1,6 @@
 package com.sharebox.sharebox_api.modules.auth;
 
+import com.sharebox.sharebox_api.modules.users.EmailAddresses;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -8,7 +9,6 @@ import org.springframework.stereotype.Component;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -55,7 +55,7 @@ public class LoginAttemptLimiter {
      */
     public void acquire(String email, String ip) {
         Instant now = clock.instant();
-        String emailKey = normalize(email);
+        String emailKey = EmailAddresses.normalize(email);
 
         long emailRetry = reserve(byEmail, emailKey, maxPerEmail, now);
         if (emailRetry > 0) {
@@ -74,7 +74,7 @@ public class LoginAttemptLimiter {
      * entrando en una cuenta suya entre intento e intento.
      */
     public void onSuccess(String email, String ip) {
-        byEmail.remove(normalize(email));
+        byEmail.remove(EmailAddresses.normalize(email));
         release(byIp, ip);
     }
 
@@ -121,9 +121,5 @@ public class LoginAttemptLimiter {
     private long secondsUntilExpiry(Window w, Instant now) {
         long millis = Duration.between(now, w.start().plus(window)).toMillis();
         return Math.max(1, (millis + 999) / 1000); // redondeo hacia arriba: nunca invitar a reintentar antes de tiempo
-    }
-
-    private String normalize(String email) {
-        return email.trim().toLowerCase(Locale.ROOT); // "Ana@x.com" y "ana@x.com" son la misma cuenta
     }
 }

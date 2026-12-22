@@ -65,9 +65,11 @@ public class PostService {
     /**
      * Punto de acceso para otros módulos que necesiten el Post completo para mutarlo
      * (p. ej. RatingService, para actualizar avgRating/ratingCount dentro de su propia transacción).
+     * Bloquea la fila hasta el final de esa transacción: sin el bloqueo, dos votos simultáneos leerían los mismos
+     * agregados y el segundo en guardar borraría el efecto del primero.
      */
-    public Post getPostEntityOrThrow(Long postId) {
-        return postRepository.findById(postId)
+    public Post getPostForUpdateOrThrow(Long postId) {
+        return postRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("No existe ningún post con id " + postId));
     }
 
@@ -75,7 +77,8 @@ public class PostService {
     public void delete(Long groupId, Long postId, Long currentUserId) {
         groupAuthorizationService.requireActiveMember(groupId, currentUserId);
 
-        Post post = postRepository.findById(postId)
+        // Bloqueado como al puntuar: un voto que llegue durante el borrado no puede sumar estrellas que ya no existen.
+        Post post = postRepository.findByIdForUpdate(postId)
                 .filter(p -> p.getGroup().getId().equals(groupId))
                 .orElseThrow(() -> new ResourceNotFoundException("No existe ningún post con id " + postId + " en el grupo " + groupId));
 

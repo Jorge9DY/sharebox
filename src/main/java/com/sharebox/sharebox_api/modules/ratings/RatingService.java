@@ -33,10 +33,13 @@ public class RatingService {
     /**
      * Upsert de la puntuación del usuario autenticado sobre un post. Devuelve el groupId del post
      * para que el controller pueda pedirle a PostService el PostDto actualizado.
+     * <p>
+     * Los bloqueos se toman siempre en el mismo orden (primero el post, después la membresía del autor), también
+     * al quitar un voto y al borrar un post, para que dos operaciones no se esperen mutuamente (deadlock).
      */
     @Transactional
     public Long rate(Long postId, RateRequest request, User rater) {
-        Post post = postService.getPostEntityOrThrow(postId);
+        Post post = postService.getPostForUpdateOrThrow(postId);
         Long groupId = post.getGroup().getId();
 
         groupAuthorizationService.requireActiveMember(groupId, rater.getId());
@@ -45,7 +48,7 @@ public class RatingService {
             throw new SelfRatingNotAllowedException("No puedes puntuar tu propia publicación.");
         }
 
-        GroupMember authorMembership = groupMemberService.getMembershipOrThrow(groupId, post.getAuthor().getId());
+        GroupMember authorMembership = groupMemberService.getMembershipForUpdateOrThrow(groupId, post.getAuthor().getId());
 
         short stars = request.stars().shortValue();
         Optional<Rating> existingRating = ratingRepository.findByPostIdAndRaterUserId(postId, rater.getId());
@@ -61,7 +64,7 @@ public class RatingService {
 
     @Transactional
     public void deleteRating(Long postId, User rater) {
-        Post post = postService.getPostEntityOrThrow(postId);
+        Post post = postService.getPostForUpdateOrThrow(postId);
         Long groupId = post.getGroup().getId();
 
         groupAuthorizationService.requireActiveMember(groupId, rater.getId());
@@ -69,7 +72,7 @@ public class RatingService {
         Rating rating = ratingRepository.findByPostIdAndRaterUserId(postId, rater.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("No has puntuado esta publicación."));
 
-        GroupMember authorMembership = groupMemberService.getMembershipOrThrow(groupId, post.getAuthor().getId());
+        GroupMember authorMembership = groupMemberService.getMembershipForUpdateOrThrow(groupId, post.getAuthor().getId());
 
         int oldCount = post.getRatingCount();
         int newCount = oldCount - 1;
@@ -93,7 +96,7 @@ public class RatingService {
         if (stars == 0) {
             return;
         }
-        GroupMember authorMembership = groupMemberService.getMembershipOrThrow(event.groupId(), event.authorId());
+        GroupMember authorMembership = groupMemberService.getMembershipForUpdateOrThrow(event.groupId(), event.authorId());
         authorMembership.addToScore((int) -stars);
     }
 

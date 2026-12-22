@@ -42,8 +42,8 @@ class LastAdminConcurrencyIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void dosAdminsQueSeDegradanALaVez_nuncaDejanElGrupoSinAdmins() throws Exception {
-        User adminA = newUser(unique("adminA"));
-        User adminB = newUser(unique("adminB"));
+        User adminA = newUser(unique("admin_a"));
+        User adminB = newUser(unique("admin_b"));
         ExecutorService pool = Executors.newFixedThreadPool(2);
         int groupsWithoutAdmins = 0;
 

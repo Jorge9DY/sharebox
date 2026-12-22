@@ -92,8 +92,8 @@ class RatingServiceTest {
         Post post = postWithState(50L, author, 4.0, 2); // media actual 4.0 con 2 votos
         GroupMember authorMembership = membershipWithScore(10);
 
-        when(postService.getPostEntityOrThrow(50L)).thenReturn(post);
-        when(groupMemberService.getMembershipOrThrow(10L, 1L)).thenReturn(authorMembership);
+        when(postService.getPostForUpdateOrThrow(50L)).thenReturn(post);
+        when(groupMemberService.getMembershipForUpdateOrThrow(10L, 1L)).thenReturn(authorMembership);
         when(ratingRepository.findByPostIdAndRaterUserId(50L, 2L)).thenReturn(Optional.empty());
 
         Long groupId = ratingService.rate(50L, new RateRequest(5), rater);
@@ -113,8 +113,8 @@ class RatingServiceTest {
         GroupMember authorMembership = membershipWithScore(10);
         authorMembership.markRemoved(); // soft delete: la fila y su score se conservan
 
-        when(postService.getPostEntityOrThrow(50L)).thenReturn(post);
-        when(groupMemberService.getMembershipOrThrow(10L, 1L)).thenReturn(authorMembership);
+        when(postService.getPostForUpdateOrThrow(50L)).thenReturn(post);
+        when(groupMemberService.getMembershipForUpdateOrThrow(10L, 1L)).thenReturn(authorMembership);
         when(ratingRepository.findByPostIdAndRaterUserId(50L, 2L)).thenReturn(Optional.empty());
 
         ratingService.rate(50L, new RateRequest(4), rater);
@@ -131,8 +131,8 @@ class RatingServiceTest {
         GroupMember authorMembership = membershipWithScore(10);
         Rating existing = new Rating(post, rater, (short) 3); // el votante había puesto un 3
 
-        when(postService.getPostEntityOrThrow(50L)).thenReturn(post);
-        when(groupMemberService.getMembershipOrThrow(10L, 1L)).thenReturn(authorMembership);
+        when(postService.getPostForUpdateOrThrow(50L)).thenReturn(post);
+        when(groupMemberService.getMembershipForUpdateOrThrow(10L, 1L)).thenReturn(authorMembership);
         when(ratingRepository.findByPostIdAndRaterUserId(50L, 2L)).thenReturn(Optional.of(existing));
 
         ratingService.rate(50L, new RateRequest(5), rater); // cambia su voto de 3 a 5
@@ -149,14 +149,14 @@ class RatingServiceTest {
         User author = userWithId(1L, "autor");
         Post post = postWithState(50L, author, 4.0, 2);
 
-        when(postService.getPostEntityOrThrow(50L)).thenReturn(post);
+        when(postService.getPostForUpdateOrThrow(50L)).thenReturn(post);
 
         assertThatThrownBy(() -> ratingService.rate(50L, new RateRequest(5), author))
                 .isInstanceOf(SelfRatingNotAllowedException.class);
 
         assertThat(post.getRatingCount()).isEqualTo(2);
         assertThat(post.getAvgRating()).isEqualTo(4.0);
-        verify(groupMemberService, never()).getMembershipOrThrow(any(), any());
+        verify(groupMemberService, never()).getMembershipForUpdateOrThrow(any(), any());
     }
 
     @Test
@@ -167,9 +167,9 @@ class RatingServiceTest {
         GroupMember authorMembership = membershipWithScore(5);
         Rating rating = new Rating(post, rater, (short) 5);
 
-        when(postService.getPostEntityOrThrow(50L)).thenReturn(post);
+        when(postService.getPostForUpdateOrThrow(50L)).thenReturn(post);
         when(ratingRepository.findByPostIdAndRaterUserId(50L, 2L)).thenReturn(Optional.of(rating));
-        when(groupMemberService.getMembershipOrThrow(10L, 1L)).thenReturn(authorMembership);
+        when(groupMemberService.getMembershipForUpdateOrThrow(10L, 1L)).thenReturn(authorMembership);
 
         ratingService.deleteRating(50L, rater);
 
@@ -185,7 +185,7 @@ class RatingServiceTest {
         User outsider = userWithId(9L, "ajeno");
         Post post = postWithState(50L, author, 4.0, 2);
 
-        when(postService.getPostEntityOrThrow(50L)).thenReturn(post);
+        when(postService.getPostForUpdateOrThrow(50L)).thenReturn(post);
         doThrow(new NotGroupMemberException("no eres miembro"))
                 .when(groupAuthorizationService).requireActiveMember(10L, 9L);
 
@@ -203,7 +203,7 @@ class RatingServiceTest {
         User rater = userWithId(2L, "votante");
         Post post = postWithState(50L, author, 4.0, 2);
 
-        when(postService.getPostEntityOrThrow(50L)).thenReturn(post);
+        when(postService.getPostForUpdateOrThrow(50L)).thenReturn(post);
         when(ratingRepository.findByPostIdAndRaterUserId(50L, 2L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> ratingService.deleteRating(50L, rater))
@@ -229,8 +229,8 @@ class RatingServiceTest {
 
         // "Base de datos" de ratings en memoria: el mock guarda, busca y borra en este mapa.
         Map<Long, Rating> stored = new HashMap<>();
-        when(postService.getPostEntityOrThrow(50L)).thenReturn(post);
-        when(groupMemberService.getMembershipOrThrow(10L, 1L)).thenReturn(authorMembership);
+        when(postService.getPostForUpdateOrThrow(50L)).thenReturn(post);
+        when(groupMemberService.getMembershipForUpdateOrThrow(10L, 1L)).thenReturn(authorMembership);
         when(ratingRepository.findByPostIdAndRaterUserId(eq(50L), any()))
                 .thenAnswer(invocation -> Optional.ofNullable(stored.get(invocation.<Long>getArgument(1))));
         when(ratingRepository.save(any(Rating.class))).thenAnswer(invocation -> {
@@ -266,9 +266,9 @@ class RatingServiceTest {
         GroupMember authorMembership = membershipWithScore(8);
         Rating rating = new Rating(post, rater, (short) 3); // se borra el voto de 3
 
-        when(postService.getPostEntityOrThrow(50L)).thenReturn(post);
+        when(postService.getPostForUpdateOrThrow(50L)).thenReturn(post);
         when(ratingRepository.findByPostIdAndRaterUserId(50L, 2L)).thenReturn(Optional.of(rating));
-        when(groupMemberService.getMembershipOrThrow(10L, 1L)).thenReturn(authorMembership);
+        when(groupMemberService.getMembershipForUpdateOrThrow(10L, 1L)).thenReturn(authorMembership);
 
         ratingService.deleteRating(50L, rater);
 
@@ -283,7 +283,7 @@ class RatingServiceTest {
     void onPostDeleting_restaAlAutorLasEstrellasQueRecibioEsePost() {
         GroupMember authorMembership = membershipWithScore(20);
         when(ratingRepository.sumStarsByPostId(50L)).thenReturn(9L);
-        when(groupMemberService.getMembershipOrThrow(10L, 1L)).thenReturn(authorMembership);
+        when(groupMemberService.getMembershipForUpdateOrThrow(10L, 1L)).thenReturn(authorMembership);
 
         ratingService.onPostDeleting(new PostDeletingEvent(50L, 10L, 1L));
 
@@ -296,6 +296,6 @@ class RatingServiceTest {
 
         ratingService.onPostDeleting(new PostDeletingEvent(50L, 10L, 1L));
 
-        verify(groupMemberService, never()).getMembershipOrThrow(any(), any());
+        verify(groupMemberService, never()).getMembershipForUpdateOrThrow(any(), any());
     }
 }
