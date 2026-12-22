@@ -1,5 +1,7 @@
-# Integración continua: compila y ejecuta todos los tests (unitarios + integración con Testcontainers)
-# en cada push a cualquier rama y en cada pull request.
+# Integración continua, en cada push a cualquier rama y en cada pull request:
+#   test      compila la API y ejecuta sus tests (unitarios + integración con Testcontainers)
+#   frontend  tests de la lógica del marcador
+#   compose   levanta el proyecto como lo haría alguien que acaba de clonarlo y comprueba que responde
 name: CI
 
 on:
@@ -44,3 +46,37 @@ jobs:
           name: surefire-reports
           path: target/surefire-reports/
           retention-days: 7
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Ejecutar los tests del marcador
+        run: node --test tests/frontend/score.test.mjs
+
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Levantar web, API y base de datos
+        env:
+          JWT_SECRET: ci-only-secret-key-at-least-32-bytes-long
+        run: docker compose up -d --build
+      - name: Comprobar que la web y la API responden y que la cuenta de demo entra
+        run: |
+          curl -fsS --retry 40 --retry-delay 3 --retry-all-errors http://localhost:8080/api/health
+          curl -fsS http://localhost:3000/ -o /dev/null
+          # Los datos de demo se crean justo después de abrir el puerto: el login puede tardar un poco más.
+          for _ in $(seq 10); do
+            if curl -fsS http://localhost:8080/api/auth/login -H 'Content-Type: application/json' \
+                 -d '{"email":"demo@sharebox.app","password":"sharebox-demo"}' | grep -q '"token"'; then
+              exit 0
+            fi
+            sleep 3
+          done
+          exit 1
+      - name: Mostrar los logs si algo falla
+        if: failure()
+        run: docker compose logs

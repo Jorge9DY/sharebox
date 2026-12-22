@@ -1,7 +1,8 @@
 # Sharebox en local con un solo comando:
 #   cp .env.example .env      (y rellena al menos JWT_SECRET)
 #   docker compose up --build
-# API en http://localhost:8080 (Swagger UI: /swagger-ui.html) y Postgres en localhost:5432.
+# Web en http://localhost:3000, API en http://localhost:8080 (Swagger UI: /swagger-ui.html) y Postgres
+# en localhost:5432.
 #
 # Para desarrollar ejecutando la app desde el IDE o con ./mvnw, levanta solo la base de datos:
 #   docker compose up -d db
@@ -46,9 +47,19 @@ services:
       DB_URL: jdbc:postgresql://db:5432/redsocial
       DB_USERNAME: redsocial_user
       DB_PASSWORD: ${DB_PASSWORD:-dev_password_change_me}
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+      # El perfil "demo" crea un grupo de ejemplo y la cuenta demo@sharebox.app (DemoDataSeeder).
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-demo}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
     ports:
       - "8080:8080"
+
+  # Cliente web: archivos estáticos, sin compilación. En localhost llama a la API de aquí arriba (config.js).
+  web:
+    image: nginx:alpine
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+    ports:
+      - "3000:80"
 
 volumes:
   postgres_data:
