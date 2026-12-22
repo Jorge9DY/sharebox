@@ -1,5 +1,6 @@
 package com.sharebox.sharebox_api.modules.auth;
 
+import com.sharebox.sharebox_api.modules.users.EmailAddresses;
 import com.sharebox.sharebox_api.modules.users.User;
 import com.sharebox.sharebox_api.modules.users.UserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -22,14 +23,15 @@ public class AuthService {
     }
 
     public AuthResponseDto register(RegisterRequest request) {
-        if (userRepository.existsByEmail(request.email())) {
+        String email = EmailAddresses.normalize(request.email());
+        if (userRepository.existsByEmail(email)) {
             throw new EmailAlreadyInUseException(request.email());
         }
         if (userRepository.existsByUsername(request.username())) {
             throw new UsernameAlreadyInUseException(request.username());
         }
 
-        User user = new User(request.email(), request.username(), passwordEncoder.encode(request.password()));
+        User user = new User(email, request.username(), passwordEncoder.encode(request.password()));
         user = userRepository.save(user);
 
         return new AuthResponseDto(jwtService.generateToken(user.getId()));
@@ -40,7 +42,7 @@ public class AuthService {
         // si no, un atacante distinguiría por la respuesta cuándo ha acertado.
         loginAttemptLimiter.acquire(request.email(), clientIp);
 
-        User user = userRepository.findByEmail(request.email())
+        User user = userRepository.findByEmail(EmailAddresses.normalize(request.email()))
                 .orElseThrow(InvalidCredentialsException::new);
 
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
