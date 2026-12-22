@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -73,6 +74,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     private String errorCodeFor(Exception ex, HttpStatus status) {
         return switch (ex) {
             case MethodArgumentNotValidException _ -> "VALIDATION_ERROR";
+            case HandlerMethodValidationException _ -> "VALIDATION_ERROR";
             case HttpMessageNotReadableException _ -> "MALFORMED_REQUEST";
             case MissingServletRequestParameterException _ -> "MISSING_PARAMETER";
             case MethodArgumentTypeMismatchException _ -> "INVALID_PARAMETER";
@@ -84,6 +86,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return switch (ex) {
             case MethodArgumentNotValidException e -> e.getBindingResult().getFieldErrors().stream()
                     .map(fieldError -> fieldError.getField() + ": " + fieldError.getDefaultMessage())
+                    .collect(Collectors.joining("; "));
+            case HandlerMethodValidationException e -> e.getParameterValidationResults().stream()
+                    .flatMap(result -> result.getResolvableErrors().stream()
+                            .map(error -> result.getMethodParameter().getParameterName() + ": " + error.getDefaultMessage()))
                     .collect(Collectors.joining("; "));
             case HttpMessageNotReadableException _ ->
                     "El cuerpo de la petición falta, no es JSON válido o contiene un valor no permitido.";

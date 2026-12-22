@@ -60,6 +60,7 @@ public class OpenApiConfig {
                 .addResponses("NotFound", error("The requested resource does not exist."))
                 .addResponses("Conflict", error("The operation conflicts with the current state (duplicate, last admin...)."))
                 .addResponses("TooManyRequests", error("Too many failed login attempts. See the Retry-After header (seconds)."))
+                .addResponses("BadGateway", error("The movie catalogue (TMDB) is not available."))
                 .addResponses("InternalError", error("Unexpected server error."));
 
         // El esquema de ErrorResponse se registra explícitamente: ningún controller lo devuelve, solo los errores.

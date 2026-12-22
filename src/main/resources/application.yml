@@ -19,6 +19,12 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
+  http:
+    clients:
+      # Llamadas a TMDb: sin límite, un servidor que no contesta dejaría la petición colgada.
+      connect-timeout: 2s
+      read-timeout: 5s
+
   data:
     web:
       pageable:

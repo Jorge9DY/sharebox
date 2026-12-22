@@ -268,6 +268,7 @@ Formato de respuesta de error consistente, gestionado por un `@RestControllerAdv
 | `AlreadyGroupMemberException` | 409 |
 | `InvalidCredentialsException` | 401 |
 | `TooManyLoginAttemptsException` | 429 (con cabecera `Retry-After`) |
+| `MovieProviderUnavailableException` (TMDb no responde) | 502 |
 | Validación de la petición (`VALIDATION_ERROR`) | 400 |
 
 ---

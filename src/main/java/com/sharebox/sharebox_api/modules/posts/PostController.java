@@ -36,6 +36,7 @@ public class PostController {
     @ApiResponse(responseCode = "403", ref = "Forbidden")
     @ApiResponse(responseCode = "404", ref = "NotFound")
     @ApiResponse(responseCode = "409", ref = "Conflict")
+    @ApiResponse(responseCode = "502", ref = "BadGateway")
     @PostMapping
     public PostDto create(@PathVariable Long groupId, @Valid @RequestBody CreatePostRequest request,
                            @AuthenticationPrincipal User currentUser) {
