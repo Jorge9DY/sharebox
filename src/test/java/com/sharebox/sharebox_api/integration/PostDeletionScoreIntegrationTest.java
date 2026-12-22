@@ -17,7 +17,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Invariante de la Fase 7: total_score = suma de las estrellas recibidas en los posts del grupo.
+ * Invariante: total_score = suma de las estrellas recibidas en los posts del grupo.
  * Al borrar un post, sus ratings desaparecen (ON DELETE CASCADE) y el autor debe perder esas estrellas.
  */
 class PostDeletionScoreIntegrationTest extends AbstractIntegrationTest {

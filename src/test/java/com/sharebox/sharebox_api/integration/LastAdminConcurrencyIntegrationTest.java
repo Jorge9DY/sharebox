@@ -23,7 +23,7 @@ import java.util.concurrent.Future;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * La prueba de carrera de la Fase 7 (40 pares de peticiones con curl), convertida en un test repetible:
+ * Prueba de carrera de la regla del último administrador:
  * dos admins se degradan mutuamente a la vez, en muchos grupos, contra Postgres real. Sin el bloqueo
  * pesimista de GroupMemberService algunos grupos acaban sin admins; con él, nunca.
  * <p>

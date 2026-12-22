@@ -24,7 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Comprueba el contrato de error (Sección 10) sin base de datos ni seguridad: MockMvc monta solo un
+ * Comprueba el contrato de error (docs/PROJECT_SPEC.md, sección 10) sin base de datos ni seguridad: MockMvc monta solo un
  * controller de prueba y el GlobalExceptionHandler real.
  */
 class GlobalExceptionHandlerTest {

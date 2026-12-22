@@ -1,22 +1,6 @@
-## Regla para agentes de IA
+# Especificación técnica de Sharebox
 
-Este documento es la fuente de verdad arquitectónica y funcional del proyecto.
-
-Antes de implementar una funcionalidad:
-1. consultar este documento;
-2. inspeccionar el código existente;
-3. detectar contradicciones;
-4. no cambiar decisiones documentadas silenciosamente.
-
-Si una decisión documentada parece incorrecta o mejorable:
-- explicar el problema;
-- explicar alternativas;
-- explicar trade-offs;
-- esperar confirmación antes de modificar la decisión.
-
-# Documentación técnica — Red social de películas (grupos + ratings)
-
-> Este documento reúne todas las decisiones de diseño tomadas hasta ahora para que cualquier persona o IA que retome el proyecto tenga el contexto completo, incluyendo el razonamiento detrás de cada decisión, no solo el resultado final.
+Decisiones de producto y de diseño, con el motivo de cada una.
 
 ---
 
@@ -38,7 +22,7 @@ Red social donde los usuarios:
 
 ## 2. Principios de diseño acordados
 
-- **Monolito modular**, no microservicios. Justificación: es un side project en solitario, sin usuarios aún, sin presupuesto para infraestructura distribuida. La escalabilidad prematura (microservicios, sharding, colas desde el día 1) se descartó explícitamente por ser esfuerzo no proporcional al riesgo real del proyecto en esta fase.
+- **Monolito modular**, no microservicios. Justificación: es un proyecto individual, aún sin usuarios ni presupuesto para infraestructura distribuida. La escalabilidad prematura (microservicios, sharding, colas desde el día 1) se descartó explícitamente por ser esfuerzo no proporcional al riesgo real del proyecto en esta fase.
 - **Escalabilidad preparada, no implementada de más**: se diseñan índices, desnormalización de contadores y separación de módulos con límites claros desde el inicio (bajo coste, alto retorno futuro), pero se evita construir infraestructura compleja (colas, sharding, multi-región) que no se necesita todavía.
 - **Un dato, una fuente de verdad**: cualquier valor que se pueda derivar de una relación existente (ej. "qué nota dio un usuario a un post") no se duplica en otra tabla; se consulta mediante la relación (`Rating` vinculado por `UNIQUE(post_id, rater_user_id)`).
 - **Contadores agregados desnormalizados cuando el coste de recalcular en caliente es alto y la frecuencia de lectura también** (ranking, media de estrellas por post). Se actualizan de forma incremental y transaccional en el momento de la escritura, no mediante `SUM`/`AVG` en cada lectura.
@@ -150,43 +134,40 @@ Debe ejecutarse dentro de `@Transactional` para evitar desincronización entre `
 
 | Capa | Elección | Motivo |
 |---|---|---|
-| Backend | Java + Spring Boot | El desarrollador ya lo domina; no tiene sentido añadir curva de aprendizaje de lenguaje en un side project que además aspira a MVP |
+| Backend | Java + Spring Boot | Lenguaje y framework conocidos: el esfuerzo se dedica al dominio y no a aprender otra base |
 | Persistencia | Spring Data JPA + Hibernate | Estándar de facto en Spring |
 | Base de datos | PostgreSQL | Relacional, encaja con las relaciones fuertes del dominio (roles, unicidad de ratings, FKs) |
 | Migraciones | Flyway | Control de esquema explícito y versionado; Hibernate configurado en `ddl-auto: validate`, nunca `update` |
-| Auth | Spring Security + JWT (stateless) | Sin sesiones de servidor, preparado para un frontend SPA futuro separado |
+| Auth | Spring Security + JWT (stateless) | Sin sesiones de servidor, permite un frontend servido desde otro dominio |
 | Build | Maven | Herramienta ya conocida por el desarrollador |
-| Testing | JUnit + Mockito | Estándar Spring Boot |
-| IDE | Visual Studio Code | Con "Extension Pack for Java" + "Spring Boot Extension Pack" |
+| Testing | JUnit + Mockito + Testcontainers | Reglas de negocio aisladas y, además, la aplicación completa contra un PostgreSQL real |
 | Entorno local de BD | Docker Compose (Postgres) | Reset de entorno limpio y reproducible |
 | Catálogo de películas | API externa TMDb | Evita reconstruir una base de datos de películas desde cero |
-| Frontend | Pendiente de decidir (candidato: React) | No es prioridad actual; se decidirá cuando el backend esté validado |
-| Despliegue | Abierto — candidatos: Render (free tier, con cold starts), Railway (~5€/mes), Fly.io, VPS Hetzner (~4€/mes) | Presupuesto muy limitado; se acepta cold starts mientras es solo portfolio, pero se asume que validar un MVP con usuarios reales requerirá pagar un tier mínimo (cold starts matan la validación) |
-
-**Advertencia registrada:** Spring Boot no es ligero en memoria (~300-500MB en reposo), lo cual es fricción real con los tiers gratuitos de hosting. Esto es una tensión conocida y aceptada, no un problema sin resolver — se pospone la decisión de pago hasta que el proyecto pase de portfolio a validación con usuarios reales.
+| Documentación de la API | springdoc-openapi + Swagger UI | Se genera a partir de los controllers |
+| Frontend | HTML, CSS y JavaScript sin framework | Cliente de demostración: un consumidor más de la API, sin compilación |
+| Despliegue | Render (API en Docker y web estática) + Neon (PostgreSQL) | Gratuito; a cambio, el servidor se duerme tras 15 minutos sin tráfico |
 
 ---
 
 ## 6. Estructura de carpetas (monolito modular)
 
 ```
-/src
-  /modules
-    /auth        -> registro, login, JWT
-    /users        -> perfil de usuario
-    /groups       -> CRUD de grupos, gestión de miembros/roles
-    /movies       -> integración TMDb, caché local de películas
-    /posts        -> subir película a un grupo, descripción
-    /ratings      -> puntuar posts, disparar recálculo de score
-    /ranking      -> lectura del ranking por grupo (lee total_score)
-  /shared
-    /db           -> conexión, migraciones
-    /middleware   -> auth guard, validación de rol admin
-  /jobs
-    recalc-score.js  -> (conceptual; en la práctica es lógica transaccional en RatingService, no un job separado en esta fase)
+src/main/java/com/sharebox/sharebox_api
+  modules/
+    auth/      registro, login, JWT y límite de intentos
+    users/     perfil de usuario
+    groups/    grupos, miembros y roles
+    movies/    integración con TMDb y caché local de películas
+    posts/     publicar una película en un grupo
+    ratings/   puntuar publicaciones y mantener medias y totales
+    ranking/   lectura del ranking por grupo
+  shared/
+    security/  cadena de seguridad, CORS y autorización por grupo
+    web/       formato de error, paginación y OpenAPI
+  demo/        datos de ejemplo (solo con el perfil "demo")
 ```
 
-Regla de módulo: **ningún módulo accede directamente a las tablas de otro módulo**; pasa siempre por el servicio correspondiente. Esto es lo que permitiría, en el futuro, extraer un módulo (p. ej. `ratings`) a un servicio independiente sin reescribir los demás.
+**Regla de módulo:** las escrituras sobre los datos de un módulo pasan por su servicio (`RatingService` modifica un post a través de `PostService`). Cuando un módulo debe reaccionar a otro sin crear una dependencia circular, se usa un evento (`PostDeletingEvent`). Excepción asumida: algunas lecturas consultan directamente el repositorio de otro módulo (el ranking lee `GroupMemberRepository`, las invitaciones leen `UserRepository`).
 
 ---
 
@@ -212,7 +193,7 @@ Entidades definidas: `User`, `Group`, `GroupMember` (enums `GroupRole {ADMIN, ME
   - `requireActiveMember(groupId, userId)` → lanza `NotGroupMemberException` si no es miembro activo.
   - `requireAdmin(groupId, userId)` → lanza `InsufficientRoleException` si no es admin.
 - Estas llamadas se hacen **al inicio de cada método de servicio** que toca un recurso de grupo — repetitivo a propósito, priorizando auditabilidad sobre abstracción (AOP/anotaciones custom quedó descartado para un proyecto en solitario, aunque es una alternativa válida si se prefiere menos repetición).
-- La regla del "último admin" vive en `GroupMemberService.updateRole()`, protegida con `@Transactional` para evitar condiciones de carrera entre el conteo de admins y la actualización.
+- La regla del "último admin" vive en `GroupMemberService` (`updateRole` y `removeMember`). Una transacción no basta para protegerla: dos admins que se degradan a la vez verían ambos "quedan dos". Por eso se bloquea antes la fila del grupo (`SELECT … FOR UPDATE`), y `LastAdminConcurrencyIntegrationTest` comprueba la carrera.
 
 ---
 
@@ -283,7 +264,11 @@ Formato de respuesta de error consistente, gestionado por un `@RestControllerAdv
 | `NotGroupMemberException` | 403 |
 | `InsufficientRoleException` | 403 |
 | `ResourceNotFoundException` | 404 |
-| `InvalidRatingValueException` | 400 |
+| `EmailAlreadyInUseException`, `UsernameAlreadyInUseException` | 409 |
+| `AlreadyGroupMemberException` | 409 |
+| `InvalidCredentialsException` | 401 |
+| `TooManyLoginAttemptsException` | 429 (con cabecera `Retry-After`) |
+| Validación de la petición (`VALIDATION_ERROR`) | 400 |
 
 ---
 
@@ -308,47 +293,12 @@ record RankingEntryDto(Integer position, UserSummaryDto user, Integer totalScore
 record PageResponse<T>(List<T> content, int page, int size, long totalElements) {}
 ```
 
-`PageResponse<T>` se usa como envoltorio único en **todos** los endpoints paginados, para que el frontend futuro maneje un solo formato de paginación.
+`PageResponse<T>` se usa como envoltorio único en **todos** los endpoints paginados, para que el cliente maneje un solo formato de paginación.
 
 ---
 
 ## 12. Repositories (capa de persistencia — notas clave)
 
 - `GroupMemberRepository.findByGroupIdAndStatusOrderByTotalScoreDesc(...)` resuelve el ranking con un `ORDER BY` directo sobre columna indexada — sin agregación en caliente, gracias a la desnormalización de `total_score`.
-- `PostRepository.findPostsForGroup(...)` usa **projection DTO directamente en la query JPQL** (`SELECT new ...PostDto(...)`) con `LEFT JOIN Rating r ON r.post = p AND r.raterUser.id = :currentUserId`, para resolver `myRating` sin causar N+1 queries. (Nota de implementación: el constructor JPQL requiere campos individuales, no objetos de entidad completos — ajustar el DTO/constructor en el momento de implementar.)
+- `PostRepository.findPostsForGroup(...)` usa **projection DTO directamente en la query JPQL** (`SELECT new ...PostRow(...)`) con `LEFT JOIN Rating r ON r.post = p AND r.raterUser.id = :currentUserId`, para resolver `myRating` sin causar N+1 queries. El constructor JPQL solo admite campos individuales, así que la consulta devuelve un `PostRow` plano que `PostService` convierte en `PostDto`.
 - `MovieRepository.findByTmdbId(...)` soporta el patrón find-or-create al publicar una película.
-
----
-
-## 13. Orden de desarrollo por fases (con criterio de "hecho" en cada una)
-
-| Fase | Contenido | Criterio de completado |
-|---|---|---|
-| 0 | Esqueleto: proyecto Spring Boot, Docker Compose + Postgres, primera migración Flyway, endpoint `/api/health` | `curl` a `/api/health` responde `ok`; `\dt` en psql muestra las 6 tablas |
-| 1 | Auth (register, login, JWT, filtro) | Registro + login + llamada autenticada funcionan de extremo a extremo |
-| 2 | Grupos + membresía básica (sin roles avanzados ni soft delete todavía) | Crear grupo, invitar miembro, listar miembros funciona |
-| 3 | Integración TMDb + caché de `Movie` | Búsqueda de películas y find-or-create funcionando aislado |
-| 4 | Posts (sin ratings) | Publicar película con descripción y listarla, con constraint de duplicado activo |
-| 5 | Ratings + recálculo transaccional (fase más delicada) | Upsert de rating actualiza correctamente `avgRating`/`ratingCount`/`totalScore`, incluyendo el caso de edición de nota ya dada |
-| 6 | Ranking | Endpoint de ranking leyendo `total_score` ya actualizado por la fase 5 |
-| 7 | Roles avanzados: cambio de rol, expulsión con soft delete, regla del último admin | Reglas de la sección 3 verificadas con casos límite |
-| 8 | Manejo de errores global + tests de los servicios críticos (`RatingService`, `GroupMemberService`) | `@RestControllerAdvice` activo; tests cubriendo cálculo incremental y regla de último admin |
-
-**Fuera de alcance deliberado en estas fases:** frontend, despliegue a producción, documentación OpenAPI/Swagger. Se abordan solo después de tener el backend funcional local completo, para evitar diluir el progreso en varios frentes a la vez.
-
-**Nota de proceso:** el tiempo semanal disponible del desarrollador no está definido con precisión ("mañanas entre semana y fines de semana", sin cuantificar horas). Se recomendó no fijar fechas de calendario sobre las fases hasta tener 1-2 semanas reales de referencia.
-
----
-
-## 14. Estado actual del proyecto
-
-- [x] Producto definido y decisiones de alcance cerradas
-- [x] Esquema de base de datos diseñado
-- [x] Stack técnico decidido y confirmado
-- [x] Entidades JPA diseñadas
-- [x] Capa de seguridad diseñada (JWT + autorización contextual)
-- [x] Endpoints de API especificados
-- [x] Repositories diseñados
-- [x] Plan de desarrollo por fases definido
-- [ ] Fase 0 (esqueleto del proyecto) — en curso, pasos detallados entregados
-- [ ] Fases 1-8 — pendientes de implementación

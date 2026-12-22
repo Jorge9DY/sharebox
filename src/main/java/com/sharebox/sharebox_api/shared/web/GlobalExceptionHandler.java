@@ -25,7 +25,7 @@ import java.time.Instant;
 import java.util.stream.Collectors;
 
 /**
- * Traduce cualquier excepción que salga de un controller al formato de error de la Sección 10.
+ * Traduce cualquier excepción que salga de un controller al formato de error único de la API.
  * <p>
  * Hereda de ResponseEntityExceptionHandler, que ya sabe qué código HTTP corresponde a cada excepción
  * del propio Spring MVC (JSON malformado, parámetro ausente, método no permitido...). Todas acaban en

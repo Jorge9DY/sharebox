@@ -21,7 +21,7 @@ import java.util.List;
  * <p>
  * Lo común a toda la API vive aquí y no repetido en cada controller: datos generales, el esquema de
  * seguridad Bearer JWT, las respuestas de error reutilizables (todas con el formato ErrorResponse de la
- * Sección 10) y un personalizador que añade a cada operación los errores que comparten todas.
+ * sección 10 de docs/PROJECT_SPEC.md) y un personalizador que añade a cada operación los errores que comparten todas.
  * Los controllers solo declaran lo específico de cada endpoint (403, 404, 409, 429).
  */
 @Configuration

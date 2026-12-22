@@ -12,7 +12,7 @@ COPY .mvn .mvn
 RUN ./mvnw -B -q dependency:go-offline
 
 # Después el código. Los tests NO se ejecutan aquí: los de integración necesitan Docker (Testcontainers)
-# y ya los ejecuta la CI en cada push (Fase 11) antes de que esta imagen se construya para desplegar.
+# y ya los ejecuta la CI en cada push antes de que esta imagen se construya para desplegar.
 COPY src src
 RUN ./mvnw -B -q package -DskipTests
 

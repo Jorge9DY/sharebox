@@ -12,20 +12,7 @@
 	<artifactId>sharebox-api</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
 	<name>sharebox-api</name>
-	<description/>
-	<url/>
-	<licenses>
-		<license/>
-	</licenses>
-	<developers>
-		<developer/>
-	</developers>
-	<scm>
-		<connection/>
-		<developerConnection/>
-		<tag/>
-		<url/>
-	</scm>
+	<description>API REST de Sharebox: grupos que comparten películas, las puntúan y compiten en un ranking</description>
 	<properties>
 		<java.version>25</java.version>
 		<!-- springdoc no está en el BOM de Spring Boot: la 3.1.1 está compilada contra Spring Boot 4.1.0 -->

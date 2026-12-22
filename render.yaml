@@ -8,12 +8,12 @@
 services:
   - type: web
     name: sharebox-api
-    runtime: docker          # construye el Dockerfile de la raíz (Fase 14)
+    runtime: docker          # construye el Dockerfile de la raíz
     plan: free               # 0,1 CPU y 512 MB; se duerme tras 15 min sin tráfico
     region: frankfurt        # cerca de los usuarios y de la base de datos de Neon (eu-central-1)
     branch: main
     healthCheckPath: /api/health
-    # Solo despliega un commit de main si la CI (GitHub Actions, Fase 11) ha pasado.
+    # Solo despliega un commit de main si la CI (GitHub Actions) ha pasado.
     autoDeployTrigger: checksPass
     envVars:
       # prod: sin valores por defecto, sin SQL en el log, X-Forwarded-* del proxy de Render.
@@ -36,12 +36,12 @@ services:
         sync: false
       - key: TMDB_API_KEY
         sync: false
-      # Origen del frontend de demostración (servicio de abajo), el único autorizado por CORS (Fase 9).
+      # Origen del frontend de demostración (servicio de abajo), el único autorizado por CORS.
       # Si Render le asigna otra URL porque el nombre está ocupado, hay que ajustar este valor.
       - key: CORS_ALLOWED_ORIGINS
         value: https://sharebox-demo.onrender.com
 
-  # Frontend de demostración (Fase 16): HTML/CSS/JS sin compilación, servido como sitio estático (gratis).
+  # Frontend de demostración: HTML/CSS/JS sin compilación, servido como sitio estático (gratis).
   # Es solo un cliente más de la API: no comparte código con ella.
   - type: web
     name: sharebox-demo      # URL esperada: https://sharebox-demo.onrender.com

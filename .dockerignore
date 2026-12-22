@@ -14,12 +14,10 @@ target/
 .vscode/
 *.iml
 
-# Documentación y especificación del proyecto (no hacen falta para compilar)
+# Documentación y tests del frontend (no hacen falta para compilar la API)
 *.md
-.context/
-
-# Configuración local de herramientas
-.claude/
+docs/
+tests/
 
 # Frontend de demostración: se despliega aparte como sitio estático (render.yaml)
 frontend/
