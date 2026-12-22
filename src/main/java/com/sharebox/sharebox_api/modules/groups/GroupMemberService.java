@@ -100,9 +100,10 @@ public class GroupMemberService {
     /**
      * Igual que getActiveMembershipOrThrow pero sin filtrar por estado: un miembro expulsado conserva su
      * fila (y su total_score), y RatingService debe seguir manteniéndolo al día cuando puntúan sus posts.
+     * Bloquea la fila hasta el final de la transacción: dos posts del mismo autor pueden recibir votos a la vez.
      */
-    public GroupMember getMembershipOrThrow(Long groupId, Long userId) {
-        return groupMemberRepository.findByGroupIdAndUserId(groupId, userId)
+    public GroupMember getMembershipForUpdateOrThrow(Long groupId, Long userId) {
+        return groupMemberRepository.findByGroupIdAndUserIdForUpdate(groupId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "El usuario " + userId + " no pertenece al grupo " + groupId));
     }

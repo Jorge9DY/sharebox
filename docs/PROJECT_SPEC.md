@@ -126,7 +126,7 @@ al hacer upsert de Rating(post_id, rater_user_id, stars):
     -- rating_count NO cambia en un update
 ```
 
-Debe ejecutarse dentro de `@Transactional` para evitar desincronización entre `avg_rating`, `rating_count` y `total_score` si algo falla a mitad de camino.
+Debe ejecutarse dentro de `@Transactional` para evitar desincronización entre `avg_rating`, `rating_count` y `total_score` si algo falla a mitad de camino. La transacción no evita por sí sola que dos votos simultáneos lean los mismos agregados, así que antes se bloquean la fila del post y la de la membresía del autor, siempre en ese orden (`RatingConcurrencyIntegrationTest`).
 
 ---
 

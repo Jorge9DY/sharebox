@@ -267,14 +267,14 @@ class GroupMemberServiceTest {
         order.verify(groupAuthorizationService).requireAdmin(10L, 1L);
     }
 
-    // ---------- getMembershipOrThrow ----------
+    // ---------- getMembershipForUpdateOrThrow ----------
 
     @Test
-    void getMembershipOrThrow_devuelveLaFilaAunqueEstéExpulsado() {
+    void getMembershipForUpdateOrThrow_devuelveLaFilaAunqueEstéExpulsado() {
         GroupMember expelled = membership(2L, "dani", GroupRole.MEMBER);
         expelled.markRemoved();
-        when(groupMemberRepository.findByGroupIdAndUserId(10L, 2L)).thenReturn(Optional.of(expelled));
+        when(groupMemberRepository.findByGroupIdAndUserIdForUpdate(10L, 2L)).thenReturn(Optional.of(expelled));
 
-        assertThat(groupMemberService.getMembershipOrThrow(10L, 2L)).isSameAs(expelled);
+        assertThat(groupMemberService.getMembershipForUpdateOrThrow(10L, 2L)).isSameAs(expelled);
     }
 }
