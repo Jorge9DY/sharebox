@@ -1,35 +1,37 @@
 <!doctype html>
-<html lang="en">
+<html lang="es">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sharebox demo</title>
+  <title>Sharebox</title>
+  <meta name="description" content="Comparte las películas que ves, puntúa las de tu grupo y sube en el ranking.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/inter-tight-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <!-- No inline scripts: the Content-Security-Policy only allows scripts loaded from this site's own files. -->
   <script type="module" src="app.js"></script>
 </head>
 <body>
   <header class="topbar">
-    <strong>Sharebox</strong>
-    <span class="subtitle">minimal demo client for the Sharebox REST API</span>
+    <span class="logo"><img src="favicon.svg" alt="" width="26" height="26">Sharebox</span>
     <span id="session" class="session"></span>
   </header>
 
-  <main id="app" class="app" aria-live="polite"></main>
-
-  <section id="log" class="log" aria-label="HTTP requests">
-    <div class="log-header">
-      <button id="log-toggle" type="button" class="link">HTTP requests</button>
-      <span class="hint">every call this page makes to the API</span>
-      <button id="log-clear" type="button" class="link">clear</button>
-    </div>
-    <ol id="log-list" class="log-list"></ol>
-  </section>
+  <main id="app" class="app"></main>
 
   <footer class="footer">
-    <span>Movie data and posters from <a href="https://www.themoviedb.org" rel="noopener" target="_blank">TMDB</a>.
+    <span>Datos y carteles de <a href="https://www.themoviedb.org" rel="noopener" target="_blank">TMDB</a>.
       This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
     <span id="api-links"></span>
   </footer>
+
+  <section id="log" class="log collapsed" aria-label="Peticiones a la API">
+    <div class="log-header">
+      <button id="log-toggle" type="button" aria-expanded="false" aria-controls="log-list">Peticiones a la API</button>
+      <span id="log-last" class="log-last"></span>
+      <button id="log-clear" type="button">Vaciar</button>
+    </div>
+    <ol id="log-list" class="log-list"></ol>
+  </section>
 </body>
 </html>

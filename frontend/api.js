@@ -50,7 +50,7 @@ export async function api(method, path, body) {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (networkError) {
-    const errorBody = { error: 'NETWORK_ERROR', message: `Could not reach the API (${networkError.message}).` };
+    const errorBody = { error: 'NETWORK_ERROR', message: `No se ha podido conectar con la API (${networkError.message}).` };
     report(method, path, 'ERR', started, errorBody);
     throw new ApiError(0, errorBody);
   }
